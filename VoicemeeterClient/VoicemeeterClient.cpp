@@ -63,7 +63,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	}
 	catch (InitError e)
 	{
-		MessageBoxW(NULL, e.getMessage().c_str(), L"Equalizer APO Voicemeeter Client Initialization Error", MB_APPLMODAL | MB_OK | MB_ICONERROR);
+		MessageBoxW(NULL, e.getMessage().c_str(), L"Equalizer Opus Voicemeeter Client Initialization Error", MB_APPLMODAL | MB_OK | MB_ICONERROR);
 		return -1;
 	}
 }
@@ -225,7 +225,7 @@ void VoicemeeterClient::initSoftware()
 	while (loop)
 	{
 		loop = false;
-		char clientName[64] = "Equalizer APO";
+		char clientName[64] = "Equalizer Opus";
 		rep = vmr.VBVMR_AudioCallbackRegister(VBVMR_AUDIOCALLBACK_OUT, callback, this, clientName);
 		if (rep == 1)
 		{

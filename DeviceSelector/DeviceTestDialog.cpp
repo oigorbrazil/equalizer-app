@@ -184,7 +184,7 @@ void DeviceTestDialog::setItemStatus(const QString& guid, bool postMix, ItemStat
 			break;
 		case ItemStatusType::warning:
 			icon = QIcon(":/icons/circle-warning.svg");
-			tooltip = tr("Equalizer APO works but original APO could not be initialized. Maybe unset \"Use original APO\" in troubleshooting options.");
+			tooltip = tr("Equalizer Opus works but original APO could not be initialized. Maybe unset \"Use original APO\" in troubleshooting options.");
 			break;
 		case ItemStatusType::error:
 			icon = QIcon(":/icons/circle-error.svg");

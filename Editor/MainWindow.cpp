@@ -72,7 +72,7 @@ MainWindow::MainWindow(QDir configDir, QWidget* parent)
 	QString version = QString("%0.%1").arg(MAJOR).arg(MINOR);
 	if (REVISION != 0)
 		version += QString(".%0").arg(REVISION);
-	setWindowTitle(tr("Equalizer APO %0 Configuration Editor").arg(version));
+	setWindowTitle(tr("Equalizer Opus %0 Configuration Editor").arg(version));
 
 	QWidget* spacer = new QWidget;
 	spacer->setFixedWidth(10);
@@ -178,7 +178,7 @@ void MainWindow::doChecks()
 {
 	if (!DeviceAPOInfo::checkProtectedAudioDG(false) || !DeviceAPOInfo::checkAPORegistration(false))
 	{
-		if (QMessageBox::warning(this, tr("Registry problem"), tr("A registry value that is required for the operation of Equalizer APO is not set correctly.\nDo you want to run the Device Selector application to fix the problem?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
+		if (QMessageBox::warning(this, tr("Registry problem"), tr("A registry value that is required for the operation of Equalizer Opus is not set correctly.\nDo you want to run the Device Selector application to fix the problem?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
 		{
 			runDeviceSelector();
 			return;
@@ -187,7 +187,7 @@ void MainWindow::doChecks()
 
 	if (defaultOutputDevice != NULL && !defaultOutputDevice->isInstalled())
 	{
-		if (QMessageBox::warning(this, tr("APO not installed to device"), tr("Equalizer APO has not been installed to the selected device.\nDo you want to run the Device Selector application to fix the problem?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
+		if (QMessageBox::warning(this, tr("APO not installed to device"), tr("Equalizer Opus has not been installed to the selected device.\nDo you want to run the Device Selector application to fix the problem?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
 		{
 			runDeviceSelector();
 			return;

@@ -1,10 +1,10 @@
 FOR /F "tokens=*" %%g IN ('"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere" -latest -products * -property installationPath') do (SET vspath=%%g)
 call "%vspath%\Common7\Tools\VsDevCmd.bat"
-msbuild EqualizerAPO.sln /p:Configuration=release /p:platform=win32 /t:rebuild /m
+msbuild EqualizerOpus.sln /p:Configuration=release /p:platform=win32 /t:rebuild /m
 if %ERRORLEVEL% GEQ 1 goto done
-msbuild EqualizerAPO.sln /p:Configuration=release /p:platform=x64 /t:rebuild /m
+msbuild EqualizerOpus.sln /p:Configuration=release /p:platform=x64 /t:rebuild /m
 if %ERRORLEVEL% GEQ 1 goto done
-msbuild EqualizerAPO.sln /p:Configuration=release /p:platform=ARM64 /t:rebuild /m
+msbuild EqualizerOpus.sln /p:Configuration=release /p:platform=ARM64 /t:rebuild /m
 if %ERRORLEVEL% GEQ 1 goto done
 
 if not exist build-Editor-Desktop_Qt_6_7_2_MSVC2022_32bit mkdir build-Editor-Desktop_Qt_6_7_2_MSVC2022_32bit

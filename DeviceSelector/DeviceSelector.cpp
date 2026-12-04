@@ -36,7 +36,7 @@ DeviceSelector::DeviceSelector(QWidget* parent)
 	QString version = QString("%0.%1").arg(MAJOR).arg(MINOR);
 	if (REVISION != 0)
 		version += QString(".%0").arg(REVISION);
-	setWindowTitle(QString("Equalizer APO %0 Device Selector").arg(version));
+	setWindowTitle(QString("Equalizer Opus %0 Device Selector").arg(version));
 
 	try
 	{
@@ -96,7 +96,7 @@ DeviceSelector::DeviceSelector(QWidget* parent)
 	bool fixedRegistration = !DeviceAPOInfo::checkAPORegistration(true);
 	if (fixedAudioDG || fixedRegistration)
 	{
-		QMessageBox::information(this, tr("Info"), tr("A registry value that is required for the operation of Equalizer APO was not set correctly. "
+		QMessageBox::information(this, tr("Info"), tr("A registry value that is required for the operation of Equalizer Opus was not set correctly. "
 			"This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect."));
 		askForReboot = true;
 	}

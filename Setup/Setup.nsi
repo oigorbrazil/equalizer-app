@@ -22,6 +22,8 @@ SetCompressor /SOLID lzma
 !define VERSION ${MAJOR}.${MINOR}.${REVISION}
 !endif
 
+!define PRODUCT_NAME "Equalizer Opus"
+!define PRODUCT_FILENAME "EqualizerOpus"
 !define REGPATH "Software\EqualizerAPO"
 !define UNINST_REGPATH "Software\Microsoft\Windows\CurrentVersion\Uninstall\EqualizerAPO"
 
@@ -29,7 +31,7 @@ SetCompressor /SOLID lzma
 ;General
 
   ;Name and file
-  Name "Equalizer APO ${VERSION}"
+  Name "${PRODUCT_NAME} ${VERSION}"
 
   ;Request application privileges for Windows Vista
   RequestExecutionLevel admin
@@ -111,12 +113,12 @@ Function .onInit
 
   ;Use default installation folder otherwise
   ${If} $INSTDIR == ""
-    StrCpy $INSTDIR "$PROGRAMFILES64\EqualizerAPO"
+    StrCpy $INSTDIR "$PROGRAMFILES64\${PRODUCT_NAME}"
   ${EndIf}
     
   !insertmacro MUI_STARTMENU_GETFOLDER Application $StartMenuFolder
-  ;Try to replace version number in start menu folder
-  ${REReplace} $0 "Equalizer APO [0-9]+\.[0-9]+(?:\.[0-9]+)?" "$StartMenuFolder" "Equalizer APO ${VERSION}" 1
+  ;Update the default Start menu folder from earlier versions.
+  ${REReplace} $0 "^(?:Equalizer APO|${PRODUCT_NAME})(?: [0-9]+\.[0-9]+(?:\.[0-9]+)?)?$$" "$StartMenuFolder" "${PRODUCT_NAME} ${VERSION}" 1
   ${If} $0 != ""
     StrCpy $StartMenuFolder "$0"
   ${EndIf}
@@ -262,15 +264,15 @@ Section "-Install"
   !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
   ;Create shortcuts
   CreateDirectory "$SMPROGRAMS\$StartMenuFolder"
-  CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Equalizer APO Configuration Editor.lnk" "$INSTDIR\Editor.exe"
+  CreateShortCut "$SMPROGRAMS\$StartMenuFolder\${PRODUCT_NAME} Configuration Editor.lnk" "$INSTDIR\Editor.exe"
   CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Configuration tutorial (online).lnk" "$INSTDIR\Configuration tutorial (online).url"
   CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Configuration reference (online).lnk" "$INSTDIR\Configuration reference (online).url"
-  CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Equalizer APO Device Selector.lnk" "$INSTDIR\DeviceSelector.exe"
+  CreateShortCut "$SMPROGRAMS\$StartMenuFolder\${PRODUCT_NAME} Device Selector.lnk" "$INSTDIR\DeviceSelector.exe"
   CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Benchmark.lnk" "$INSTDIR\Benchmark.exe"
   CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
   !insertmacro MUI_STARTMENU_WRITE_END
   
-  WriteRegStr HKLM ${UNINST_REGPATH} "DisplayName" "Equalizer APO"
+  WriteRegStr HKLM ${UNINST_REGPATH} "DisplayName" "${PRODUCT_NAME}"
   WriteRegStr HKLM ${UNINST_REGPATH} "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM ${UNINST_REGPATH} "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKLM ${UNINST_REGPATH} "NoModify" 1

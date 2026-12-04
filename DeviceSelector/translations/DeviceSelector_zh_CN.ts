@@ -29,8 +29,8 @@
     </message>
     <message>
         <location line="-123"/>
-        <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
-        <translation>未正确设置 Equalizer APO 操作所需的注册表值。这可能是由驱动程序安装或卸载引起的。该值已更正。可能需要重新启动才能使更改生效。</translation>
+        <source>A registry value that is required for the operation of Equalizer Opus was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
+        <translation>未正确设置 Equalizer Opus 操作所需的注册表值。这可能是由驱动程序安装或卸载引起的。该值已更正。可能需要重新启动才能使更改生效。</translation>
     </message>
     <message>
         <location line="+384"/>
@@ -218,8 +218,8 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
     </message>
     <message>
         <location line="-7"/>
-        <source>Please select the devices for which Equalizer APO is to be installed:</source>
-        <translation>请选择要安装 Equalizer APO 的设备：</translation>
+        <source>Please select the devices for which Equalizer Opus is to be installed:</source>
+        <translation>请选择要安装 Equalizer Opus 的设备：</translation>
     </message>
     <message>
         <location line="-176"/>
@@ -262,8 +262,8 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
     </message>
     <message>
         <location line="-26"/>
-        <source>Equalizer APO works but original APO could not be initialized. Maybe unset &quot;Use original APO&quot; in troubleshooting options.</source>
-        <translation>均衡器 APO 可以工作，但原始 APO 无法初始化。也许可以在故障排除选项中取消设置“使用原始 APO”。</translation>
+        <source>Equalizer Opus works but original APO could not be initialized. Maybe unset &quot;Use original APO&quot; in troubleshooting options.</source>
+        <translation>Equalizer Opus 可以工作，但原始 APO 无法初始化。也许可以在故障排除选项中取消设置“使用原始 APO”。</translation>
     </message>
 </context>
 <context>

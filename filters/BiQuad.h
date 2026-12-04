@@ -21,10 +21,17 @@
 
 #define _USE_MATH_DEFINES
 #include <cmath>
+#include <cfloat>
 #include <climits>
 #include <string>
 
-#define IS_DENORMAL(d) (abs(d) < DBL_MIN)
+#define IS_DENORMAL(d) (std::abs(d) < DBL_MIN)
+
+#ifdef _MSC_VER
+#define BIQUAD_INLINE __forceinline
+#else
+#define BIQUAD_INLINE inline
+#endif
 
 class BiQuad
 {
@@ -34,10 +41,10 @@ public:
 		LOW_PASS, HIGH_PASS, BAND_PASS, NOTCH, ALL_PASS, PEAKING, LOW_SHELF, HIGH_SHELF
 	};
 
-	BiQuad() {}
+	BiQuad() = default;
 	BiQuad(Type type, double dbGain, double freq, double srate, double bandwidthOrQOrS, bool isBandwidthOrS);
 
-	__forceinline
+	BIQUAD_INLINE
 	void removeDenormals()
 	{
 		if (IS_DENORMAL(x1))
@@ -50,7 +57,7 @@ public:
 			y2 = 0.0;
 	}
 
-	__forceinline
+	BIQUAD_INLINE
 	double process(double sample)
 	{
 		// changed order of additions leads to better pipelining
@@ -65,20 +72,29 @@ public:
 		return result;
 	}
 
-	__forceinline
-	void setCoefficients(double ain[], const double& a0in)
+	BIQUAD_INLINE
+	void setCoefficients(const double ain[], const double& a0in)
 	{
 		for (int i = 0; i < 4; i++)
 			a[i] = ain[i];
 		a0 = a0in;
 	}
 
+	void getCoefficients(double coefficients[5]) const
+	{
+		coefficients[0] = a0;
+		for (int i = 0; i < 4; ++i)
+			coefficients[i + 1] = a[i];
+	}
+
 	double gainAt(double freq, double srate);
 
 private:
-	__declspec(align(16)) double a[4];
-	double a0;
+	alignas(16) double a[4]{};
+	double a0 = 1.0;
 
-	double x1, x2;
-	double y1, y2;
+	double x1 = 0.0, x2 = 0.0;
+	double y1 = 0.0, y2 = 0.0;
 };
+
+#undef BIQUAD_INLINE

@@ -1212,8 +1212,8 @@ Alexander Walch</source>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="75"/>
-        <source>Equalizer APO %0 Configuration Editor</source>
-        <translation>Equalizer APO %0 配置编辑器</translation>
+        <source>Equalizer Opus %0 Configuration Editor</source>
+        <translation>Equalizer Opus %0 配置编辑器</translation>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="81"/>
@@ -1396,16 +1396,16 @@ Do you want to run the Configurator application to fix the problem?</source>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="179"/>
-        <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
+        <source>A registry value that is required for the operation of Equalizer Opus is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
-        <translation>Equalizer APO 操作所需的注册表值设置不正确。
+        <translation>Equalizer Opus 操作所需的注册表值设置不正确。
 是否要运行设备选择器应用程序来修复此问题？</translation>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="188"/>
-        <source>Equalizer APO has not been installed to the selected device.
+        <source>Equalizer Opus has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
-        <translation>Equalizer APO 尚未安装到所选设备。
+        <translation>Equalizer Opus 尚未安装到所选设备。
 是否要运行设备选择器应用程序来修复此问题？</translation>
     </message>
     <message>

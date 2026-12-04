@@ -7,4 +7,4 @@
 
 !include "Setup.nsi"
 
-OutFile "EqualizerAPO-x86-${VERSION}.exe"
+OutFile "${PRODUCT_FILENAME}-x86-${VERSION}.exe"

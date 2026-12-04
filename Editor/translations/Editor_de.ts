@@ -1212,8 +1212,8 @@ Alexander Walch</translation>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="75"/>
-        <source>Equalizer APO %0 Configuration Editor</source>
-        <translation>Equalizer APO %0 Konfigurationseditor</translation>
+        <source>Equalizer Opus %0 Configuration Editor</source>
+        <translation>Equalizer Opus %0 Konfigurationseditor</translation>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="81"/>
@@ -1396,15 +1396,15 @@ Möchten Sie die Configurator-Anwendung starten, um das Problem zu beheben?</tra
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="179"/>
-        <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
+        <source>A registry value that is required for the operation of Equalizer Opus is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
-        <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, ist nicht korrekt gesetzt. Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</translation>
+        <translation>Ein Registrywert, der für den Betrieb von Equalizer Opus erforderlich ist, ist nicht korrekt gesetzt. Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</translation>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="188"/>
-        <source>Equalizer APO has not been installed to the selected device.
+        <source>Equalizer Opus has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
-        <translation>Equalizer APO wurde nicht für das gewählte Gerät installiert.
+        <translation>Equalizer Opus wurde nicht für das gewählte Gerät installiert.
 Möchten Sie die Device Selector-Anwendung starten, um das Problem zu beheben?</translation>
     </message>
     <message>

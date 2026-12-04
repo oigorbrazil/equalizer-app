@@ -1,0 +1,304 @@
+#include "EqualizerCore.h"
+
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <iomanip>
+#include <locale>
+#include <sstream>
+#include <stdexcept>
+#include <unordered_map>
+
+namespace opus {
+namespace {
+constexpr std::array<double, 5> identity{1, 0, 0, 0, 0};
+constexpr std::array<BiQuad::Type, 10> filterTypes{
+    BiQuad::PEAKING, BiQuad::LOW_PASS, BiQuad::HIGH_PASS, BiQuad::BAND_PASS,
+    BiQuad::LOW_SHELF, BiQuad::HIGH_SHELF, BiQuad::NOTCH, BiQuad::ALL_PASS,
+    BiQuad::LOW_SHELF, BiQuad::HIGH_SHELF
+};
+
+std::string_view trimmed(std::string_view text)
+{
+    constexpr auto whitespace = " \t\r\n";
+    const auto start = text.find_first_not_of(whitespace);
+    if (start == std::string_view::npos)
+        return {};
+    return text.substr(start, text.find_last_not_of(whitespace) - start + 1);
+}
+
+std::string lowercase(std::string_view text)
+{
+    std::string result(text);
+    for (auto& ch : result)
+        if (ch >= 'A' && ch <= 'Z')
+            ch = static_cast<char>(ch - 'A' + 'a');
+    return result;
+}
+
+double number(std::string_view value)
+{
+    std::istringstream input{std::string(value)};
+    input.imbue(std::locale::classic());
+    double parsed = 0;
+    if (!(input >> parsed) || !input.eof() || !std::isfinite(parsed))
+        throw std::runtime_error("O preset contém um valor numérico inválido.");
+    return parsed;
+}
+
+bool indexed(std::string_view name, std::string_view prefix)
+{
+    if (!name.starts_with(prefix) || name.size() == prefix.size())
+        return false;
+    const auto suffix = name.substr(prefix.size());
+    return suffix.find_first_not_of("0123456789") == std::string_view::npos;
+}
+
+std::array<double, 5> coefficients(const Band& band, double rate)
+{
+    if (!band.enabled || band.frequency >= rate * 0.5 || band.filter < 0 ||
+        band.filter >= static_cast<int>(filterTypes.size()))
+        return identity;
+    const auto type = filterTypes[band.filter];
+    if (band.gain == 0 && (type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF))
+        return identity;
+    const bool shelf = type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF;
+    const BiQuad filter(type, band.gain, band.frequency, rate, shelf ? 0.9 : band.quality, shelf);
+    auto result = identity;
+    filter.getCoefficients(result.data());
+    return result;
+}
+}
+
+Preset flatPreset()
+{
+    Preset result;
+    for (double frequency : {10, 21, 42, 83, 166, 333, 577, 1000, 2000, 4000, 8000, 16000, 20000})
+        result.bands.push_back({frequency});
+    return result;
+}
+
+Preset readPeacePreset(std::string_view text)
+{
+    if (text.starts_with("\xef\xbb\xbf"))
+        text.remove_prefix(3);
+    const auto unsupported = [] {
+        throw std::runtime_error("Este preset usa roteamento, efeitos ou filtros avançados do Peace. Importe um preset paramétrico estéreo.");
+    };
+    std::unordered_map<std::string, std::string> values;
+    std::istringstream lines{std::string(text)};
+    std::string line, section;
+    while (std::getline(lines, line)) {
+        const auto content = trimmed(line);
+        if (content.empty() || content.front() == ';' || content.front() == '#')
+            continue;
+        if (content.starts_with('[') && content.ends_with(']')) {
+            section = lowercase(trimmed(content.substr(1, content.size() - 2)));
+            continue;
+        }
+        const auto separator = content.find('=');
+        if (separator == std::string_view::npos)
+            continue;
+        const auto key = lowercase(trimmed(content.substr(0, separator)));
+        const auto value = trimmed(content.substr(separator + 1));
+        const bool channelFilter = indexed(section, "gains") || indexed(section, "filters") || indexed(section, "disabled");
+        constexpr std::array<std::string_view, 22> effects{
+            "graphiceq", "delay", "stereo balance", "spatial balance", "reverse", "upmix",
+            "downmix 5.1", "downmix 7.1", "stereo widening", "echo count", "fake stereo",
+            "channels delay", "stereo shift", "spatial shift", "crossfeed simulation", "bass gain",
+            "treble gain", "swap speakers", "stereo expanding", "mixing stage", "muting type", "off"
+        };
+        const bool generalEffect = section == "general" &&
+            (std::find(effects.begin(), effects.end(), key) != effects.end() || indexed(key, "preamp") ||
+                indexed(key, "delay") || indexed(key, "graphiceq") || indexed(key, "off"));
+        if ((channelFilter || generalEffect || section == "effects") && !value.empty() && number(value) != 0)
+            unsupported();
+        const bool routing = section == "general" && (key == "device" || key == "device guid" || key == "routing" || key == "muting");
+        if ((routing || section.starts_with("commands") || (section == "speakers" && key == "speakertargets0")) &&
+            !value.empty() && lowercase(value) != "all")
+            unsupported();
+        if (section == "surround" && key == "surround on" && number(value) != 0)
+            unsupported();
+        values.try_emplace(section + "/" + key, value);
+    }
+
+    const auto get = [&](const std::string& key, double fallback) {
+        const auto it = values.find(key);
+        return it == values.end() || it->second.empty() ? fallback : number(it->second);
+    };
+    Preset result;
+    result.preamp = get("general/preamp", 0);
+    if (std::abs(result.preamp) > 30)
+        throw std::runtime_error("O pré-amplificador precisa estar entre -30 e +30 dB.");
+    for (const auto& [key, value] : values) {
+        const std::string_view prefix = "frequencies/frequency";
+        if (!indexed(key, prefix))
+            continue;
+        unsigned index = 0;
+        const auto count = std::from_chars(key.data() + prefix.size(), key.data() + key.size(), index);
+        if (count.ec != std::errc{} || (index > maxBands && number(value) != 0))
+            throw std::runtime_error("Este preset excede o limite de 31 bandas.");
+    }
+    for (std::size_t index = 1; index <= maxBands; ++index) {
+        const auto suffix = std::to_string(index);
+        Band band{
+            get("frequencies/frequency" + suffix, 0),
+            get("gains/gain" + suffix, 0),
+            get("qualities/quality" + suffix, 1.41)
+        };
+        if (band.frequency == 0)
+            continue;
+        const auto type = get("filters/filter" + suffix, 0);
+        if (type < 0 || type >= filterTypes.size() || std::floor(type) != type)
+            unsupported();
+        band.filter = static_cast<int>(type);
+        band.enabled = get("disabled/disabled" + suffix, 0) == 0;
+        if (band.frequency < 1 || band.frequency > 22050 || std::abs(band.gain) > 30 ||
+            band.quality <= 0 || band.quality > 100000)
+            throw std::runtime_error("Há uma banda fora da faixa de frequência, ganho ou Q aceita.");
+        result.bands.push_back(band);
+    }
+    if (result.bands.empty())
+        throw std::runtime_error("Nenhuma banda foi encontrada neste preset do Peace.");
+    return result;
+}
+
+std::string writePeacePreset(const Preset& preset)
+{
+    std::ostringstream stream;
+    stream.imbue(std::locale::classic());
+    stream << std::setprecision(12) << "[General]\nPreAmp=" << preset.preamp << '\n';
+    const auto writeSection = [&](const char* section, const char* key, auto member) {
+        stream << '[' << section << "]\n";
+        for (std::size_t i = 0; i < preset.bands.size(); ++i)
+            stream << key << i + 1 << '=' << member(preset.bands[i]) << '\n';
+    };
+    writeSection("Frequencies", "Frequency", [](const Band& band) { return band.frequency; });
+    writeSection("Gains", "Gain", [](const Band& band) { return band.gain; });
+    writeSection("Qualities", "Quality", [](const Band& band) { return band.quality; });
+    writeSection("Filters", "Filter", [](const Band& band) { return band.filter; });
+    writeSection("Disabled", "Disabled", [](const Band& band) { return !band.enabled; });
+    return stream.str();
+}
+
+void Equalizer::configure(const Preset& preset, double sampleRate)
+{
+    // A single UI writer publishes a complete set of coefficients at a time.
+    revision.fetch_add(1);
+    pendingPreamp.store(std::pow(10.0, preset.preamp / 20));
+    for (std::size_t i = 0; i < pending.size(); ++i) {
+        const auto target = i < preset.bands.size() ? coefficients(preset.bands[i], sampleRate) : identity;
+        for (std::size_t c = 0; c < target.size(); ++c)
+            pending[i][c].store(target[c]);
+    }
+    revision.fetch_add(1);
+}
+
+void Equalizer::beginBlock()
+{
+    static_assert(std::atomic<double>::is_always_lock_free);
+    const auto before = revision.load();
+    if (before != appliedRevision && (before & 1) == 0) {
+        std::array<std::array<double, 5>, maxBands> next;
+        const auto nextPreamp = pendingPreamp.load();
+        for (std::size_t i = 0; i < next.size(); ++i)
+            for (std::size_t c = 0; c < next[i].size(); ++c)
+                next[i][c] = pending[i][c].load();
+        if (before == revision.load()) {
+            appliedRevision = before;
+            preamp = nextPreamp;
+            for (std::size_t i = 0; i < next.size(); ++i) {
+                auto& band = bands[i];
+                if (band.coefficients == next[i])
+                    continue;
+                const bool active = next[i] != identity;
+                if (!active || !band.active)
+                    band.filters = {};
+                band.active = active;
+                band.coefficients = next[i];
+                for (auto& filter : band.filters)
+                    filter.setCoefficients(next[i].data() + 1, next[i][0]);
+            }
+        }
+    }
+    for (auto& band : bands)
+        if (band.active)
+            for (auto& filter : band.filters)
+                filter.removeDenormals();
+}
+
+Frame Equalizer::process(Frame sample)
+{
+    double left = sample.left * preamp;
+    double right = sample.right * preamp;
+    for (auto& band : bands) {
+        if (!band.active)
+            continue;
+        left = band.filters[0].process(left);
+        right = band.filters[1].process(right);
+    }
+    return {
+        static_cast<float>(std::clamp(left, -1.0, 1.0)),
+        static_cast<float>(std::clamp(right, -1.0, 1.0))
+    };
+}
+
+void Equalizer::reset()
+{
+    bands = {};
+    preamp = 1;
+    appliedRevision = 0;
+}
+
+void AudioQueue::reset(double inputRate, double outputRate, unsigned inputBlockSize, unsigned outputBlockSize)
+{
+    writeIndex.store(0);
+    readIndex.store(0);
+    position = 0;
+    primed = false;
+    ratio = inputRate / outputRate;
+    target = std::clamp(inputBlockSize + static_cast<unsigned>(outputBlockSize * ratio) + 4, 64u, capacity / 4);
+}
+
+void AudioQueue::push(Frame frame)
+{
+    const auto write = writeIndex.load(std::memory_order_relaxed);
+    if (write - readIndex.load(std::memory_order_acquire) >= capacity)
+        return;
+    data[write % capacity] = frame;
+    writeIndex.store(write + 1, std::memory_order_release);
+}
+
+Frame AudioQueue::pull()
+{
+    static_assert(std::atomic<uint64_t>::is_always_lock_free);
+    auto read = readIndex.load(std::memory_order_relaxed);
+    auto available = writeIndex.load(std::memory_order_acquire) - read;
+    if (!primed) {
+        if (available < target)
+            return {};
+        primed = true;
+    }
+    if (available > target * 3u) {
+        read += available - target;
+        available = target;
+        position = 0;
+    }
+    const double drift = std::clamp((static_cast<double>(available) - target) / target * 0.001, -0.004, 0.004);
+    const double next = position + ratio * (1 + drift);
+    const auto advance = static_cast<uint64_t>(next);
+    if (available < std::max<uint64_t>(2, advance + 1)) {
+        primed = false;
+        return {};
+    }
+    const auto a = data[read % capacity];
+    const auto b = data[(read + 1) % capacity];
+    const Frame value{
+        static_cast<float>(a.left + (b.left - a.left) * position),
+        static_cast<float>(a.right + (b.right - a.right) * position)
+    };
+    position = next - advance;
+    readIndex.store(read + advance, std::memory_order_release);
+    return value;
+}
+}

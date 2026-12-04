@@ -28,8 +28,8 @@
     </message>
     <message>
         <location line="-123"/>
-        <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
-        <translation>Ein Registrywert, der für den Betrieb von Equalizer APO erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
+        <source>A registry value that is required for the operation of Equalizer Opus was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
+        <translation>Ein Registrywert, der für den Betrieb von Equalizer Opus erforderlich ist, war nicht korrekt gesetzt. Dies könnte durch eine Treiberinstallation oder -deinstallation ausgelöst worden sein. Der Wert ist nun korrigiert. Ein Neustart kann erforderlich sein, damit die Änderungen wirksam werden.</translation>
     </message>
     <message>
         <location line="+384"/>
@@ -217,8 +217,8 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
     </message>
     <message>
         <location line="-7"/>
-        <source>Please select the devices for which Equalizer APO is to be installed:</source>
-        <translation>Bitte die Geräte auswählen, für die Equalizer APO installiert werden soll:</translation>
+        <source>Please select the devices for which Equalizer Opus is to be installed:</source>
+        <translation>Bitte die Geräte auswählen, für die Equalizer Opus installiert werden soll:</translation>
     </message>
     <message>
         <location line="-176"/>
@@ -261,8 +261,8 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
     </message>
     <message>
         <location line="-26"/>
-        <source>Equalizer APO works but original APO could not be initialized. Maybe unset &quot;Use original APO&quot; in troubleshooting options.</source>
-        <translation>Equalizer APO funktioniert, aber das Original-APO konnte nicht initialisiert werden. Eventuell &quot;Original-APO verwenden&quot; in den Problemlösungsoptionen deaktivieren.</translation>
+        <source>Equalizer Opus works but original APO could not be initialized. Maybe unset &quot;Use original APO&quot; in troubleshooting options.</source>
+        <translation>Equalizer Opus funktioniert, aber das Original-APO konnte nicht initialisiert werden. Eventuell &quot;Original-APO verwenden&quot; in den Problemlösungsoptionen deaktivieren.</translation>
     </message>
 </context>
 <context>

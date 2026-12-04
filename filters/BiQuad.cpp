@@ -17,7 +17,9 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
+#ifdef _WIN32
 #include "stdafx.h"
+#endif
 #include "BiQuad.h"
 
 using namespace std;

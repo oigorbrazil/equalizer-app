@@ -1131,8 +1131,8 @@ Alexander Walch</translation>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="75"/>
-        <source>Equalizer APO %0 Configuration Editor</source>
-        <translation>Equalizer APO %0 Éditeur de configuration</translation>
+        <source>Equalizer Opus %0 Configuration Editor</source>
+        <translation>Equalizer Opus %0 Éditeur de configuration</translation>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="81"/>
@@ -1181,9 +1181,9 @@ Alexander Walch</translation>
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="179"/>
-        <source>A registry value that is required for the operation of Equalizer APO is not set correctly.
+        <source>A registry value that is required for the operation of Equalizer Opus is not set correctly.
 Do you want to run the Device Selector application to fix the problem?</source>
-        <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’est pas définie correctement.
+        <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer Opus n’est pas définie correctement.
 Voulez-vous exécuter l’application Device Selector (Sélecteur de périphérique) pour résoudre le problème?</translation>
     </message>
     <message>
@@ -1193,9 +1193,9 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
     <message>
         <location filename="../MainWindow.cpp" line="188"/>
-        <source>Equalizer APO has not been installed to the selected device.
+        <source>Equalizer Opus has not been installed to the selected device.
 Do you want to run the Device Selector application to fix the problem?</source>
-        <translation>Equalizer APO n’a pas été installé sur le périphérique sélectionné.
+        <translation>Equalizer Opus n’a pas été installé sur le périphérique sélectionné.
 Voulez-vous exécuter l’application Device Selector (Sélecteur de périphérique) pour résoudre le problème?</translation>
     </message>
     <message>

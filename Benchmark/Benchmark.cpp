@@ -47,7 +47,7 @@ int main(int argc, char** argv)
 		if (REVISION != 0)
 			versionStream << "." << REVISION;
 		TCLAP::CmdLine cmd("Benchmark generates a linear sine sweep or reads from the given input file. "
-			"It then filters the waveform using the Equalizer APO filter configuration "
+			"It then filters the waveform using the Equalizer Opus filter configuration "
 			"and finally writes to the given file or into the user's temp directory.", ' ', versionStream.str());
 
 		TCLAP::SwitchArg noPauseArg("", "nopause", "Do not wait for key press at the end", cmd);

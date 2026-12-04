@@ -28,8 +28,8 @@
     </message>
     <message>
         <location line="-123"/>
-        <source>A registry value that is required for the operation of Equalizer APO was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
-        <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer APO n’a pas été définie correctement. Cela peut être dû à l&apos;installation ou à la désinstallation d&apos;un pilote. La valeur a été corrigée. Un redémarrage peut être nécessaire pour que les modifications puissent prendre effet.</translation>
+        <source>A registry value that is required for the operation of Equalizer Opus was not set correctly. This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect.</source>
+        <translation>Une valeur de registre requise pour le fonctionnement d’Equalizer Opus n’a pas été définie correctement. Cela peut être dû à l&apos;installation ou à la désinstallation d&apos;un pilote. La valeur a été corrigée. Un redémarrage peut être nécessaire pour que les modifications puissent prendre effet.</translation>
     </message>
     <message>
         <location line="+102"/>
@@ -217,8 +217,8 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
     </message>
     <message>
         <location line="+15"/>
-        <source>Please select the devices for which Equalizer APO is to be installed:</source>
-        <translation>Veuillez sélectionner les appareils pour lesquels Equalizer APO doit être installé:</translation>
+        <source>Please select the devices for which Equalizer Opus is to be installed:</source>
+        <translation>Veuillez sélectionner les appareils pour lesquels Equalizer Opus doit être installé:</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -261,8 +261,8 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
     </message>
     <message>
         <location line="-26"/>
-        <source>Equalizer APO works but original APO could not be initialized. Maybe unset &quot;Use original APO&quot; in troubleshooting options.</source>
-        <translation>Equalizer APO fonctionne mais l&apos;APO d&apos;origine n&apos;a pas pu être initialisé. Essayez de désélectionner &quot;Utiliser l&apos;APO d&apos;origine&quot; dans les options de dépannage.</translation>
+        <source>Equalizer Opus works but original APO could not be initialized. Maybe unset &quot;Use original APO&quot; in troubleshooting options.</source>
+        <translation>Equalizer Opus fonctionne mais l&apos;APO d&apos;origine n&apos;a pas pu être initialisé. Essayez de désélectionner &quot;Utiliser l&apos;APO d&apos;origine&quot; dans les options de dépannage.</translation>
     </message>
 </context>
 <context>
