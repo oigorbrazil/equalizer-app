@@ -62,6 +62,26 @@ UTType* peaceFileType()
 }
 }
 
+@interface OpusGlassPanel : NSView
+@end
+
+@implementation OpusGlassPanel
+- (void)drawRect:(NSRect)dirtyRect
+{
+    [super drawRect:dirtyRect];
+    NSBezierPath* outline = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5)
+        xRadius:16 yRadius:16];
+    NSColor* slate = [NSColor colorWithSRGBRed:0.15 green:0.22 blue:0.30 alpha:1];
+    NSColor* navy = [NSColor colorWithSRGBRed:0.08 green:0.13 blue:0.20 alpha:1];
+    NSGradient* glass = [[NSGradient alloc] initWithStartingColor:navy endingColor:slate];
+    [glass drawInBezierPath:outline angle:90];
+
+    [[NSColor colorWithSRGBRed:0.49 green:0.62 blue:0.74 alpha:0.58] setStroke];
+    outline.lineWidth = 1;
+    [outline stroke];
+}
+@end
+
 @interface OpusController : NSObject <NSApplicationDelegate, NSWindowDelegate>
 - (void)poll:(NSTimer*)timer;
 @end
@@ -85,6 +105,7 @@ UTType* peaceFileType()
 - (void)applicationDidFinishLaunching:(NSNotification*)notification
 {
     (void)notification;
+    NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     _preset = opus::flatPreset();
     _presetName = @"Equalização plana";
     auto* preferences = NSUserDefaults.standardUserDefaults;
@@ -141,6 +162,7 @@ UTType* peaceFileType()
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
         backing:NSBackingStoreBuffered defer:NO];
     _window.title = @"Equalizer Opus";
+    _window.backgroundColor = [NSColor colorWithSRGBRed:0.063 green:0.094 blue:0.141 alpha:1];
     _window.contentMinSize = NSMakeSize(590, 410);
     _window.releasedWhenClosed = NO;
     _window.delegate = self;
@@ -155,7 +177,8 @@ UTType* peaceFileType()
     _presets.action = @selector(selectPreset:);
     _power = [NSButton buttonWithTitle:@"Ativar equalizador" target:self action:@selector(toggleAudio:)];
     _power.bezelStyle = NSBezelStyleRounded;
-    NSStackView* top = horizontal(@[label(@"Preset", controlFont), _presets, flexibleSpace(), _power]);
+    NSButton* save = [NSButton buttonWithTitle:@"Salvar…" target:self action:@selector(exportPreset:)];
+    NSStackView* top = horizontal(@[label(@"Preset", controlFont), _presets, save, flexibleSpace(), _power]);
 
     _preamp = [NSSlider sliderWithValue:0 minValue:-30 maxValue:30 target:self action:@selector(preampChanged:)];
     _preamp.continuous = YES;
@@ -170,21 +193,27 @@ UTType* peaceFileType()
     _bands.hasHorizontalScroller = YES;
     _bands.autohidesScrollers = YES;
     _bands.drawsBackground = NO;
+    _bands.translatesAutoresizingMaskIntoConstraints = NO;
     [_bands.heightAnchor constraintGreaterThanOrEqualToConstant:214].active = YES;
+    OpusGlassPanel* bandsPanel = [OpusGlassPanel new];
+    [bandsPanel addSubview:_bands];
+    [NSLayoutConstraint activateConstraints:@[
+        [_bands.leadingAnchor constraintEqualToAnchor:bandsPanel.leadingAnchor constant:12],
+        [_bands.trailingAnchor constraintEqualToAnchor:bandsPanel.trailingAnchor constant:-12],
+        [_bands.topAnchor constraintEqualToAnchor:bandsPanel.topAnchor constant:10],
+        [_bands.bottomAnchor constraintEqualToAnchor:bandsPanel.bottomAnchor constant:-10]
+    ]];
 
     NSButton* import = [NSButton buttonWithTitle:@"Importar…" target:self action:@selector(importPreset:)];
-    NSButton* save = [NSButton buttonWithTitle:@"Salvar…" target:self action:@selector(exportPreset:)];
     NSButton* reset = [NSButton buttonWithTitle:@"Equalização plana" target:self action:@selector(resetPreset:)];
-    NSStackView* commands = horizontal(@[import, save, flexibleSpace(), reset]);
+    NSStackView* commands = horizontal(@[import, flexibleSpace(), reset]);
     _status = label(@"", [NSFont systemFontOfSize:12]);
     _status.textColor = NSColor.secondaryLabelColor;
     _status.lineBreakMode = NSLineBreakByTruncatingTail;
     [_status setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
         forOrientation:NSLayoutConstraintOrientationHorizontal];
 
-    NSBox* divider = [NSBox new];
-    divider.boxType = NSBoxSeparator;
-    NSStackView* root = [NSStackView stackViewWithViews:@[top, preampRow, divider, _bands, commands, _status]];
+    NSStackView* root = [NSStackView stackViewWithViews:@[top, preampRow, bandsPanel, commands, _status]];
     root.orientation = NSUserInterfaceLayoutOrientationVertical;
     root.alignment = NSLayoutAttributeLeading;
     root.spacing = 14;

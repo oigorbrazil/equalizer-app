@@ -313,6 +313,7 @@
 #include <GuiImageList.au3>
 #include <GuiListBox.au3>
 #include <GuiListView.au3>
+#include <GuiMenu.au3>
 #include <GUISlider.au3>
 #include <GuiToolTip.au3>
 #include <InetConstants.au3>
@@ -376,6 +377,7 @@ Global $GUIConsole = -1,$ConsoleText
 ; program constants
 Const $ShortTitle = "Equalizer Opus"
 Const $OpusPreview = OpusPreviewMode()
+Const $OpusMessageWindow = $OpusPreview ? "Equalizer Opus preview window messages" : "Equalizer Opus window messages"
 Const $TitleAndVersion = $ShortTitle & " " & FileGetVersion(@ScriptFullPath)
 Const $ProgramTitle = $TitleAndVersion & ($OpusPreview ? " - Pr" & ChrW(233) & "via local" : "")
 Const $ProgramWebsite = "https://sourceforge.net/projects/peace-equalizer-apo-extension",$ConfigExample = "configexampleatinstallation.txt"
@@ -402,7 +404,11 @@ Const $FrequencyLines6 = [[0,0,"0Hz"],[1250,0,"1.25kHz"],[2500,0,"2.5kHz"],[3750
 Const $SkinsData = [[0x232536,0xFFFFFF,0xF0F0F0,0x000040,0x5B91FF,0xA7A7A7],[0xFAFAFA,0x000000,0xF7F7F7,0x000000,0x0060A0,0x808080],[0xEAE7E3,0x000000,0xFCFAF7,0x000000,0x005EBA,0x808080], _
 					[0x200F66,0xFFFFFF,0xF4F4F4,0x140F31,0x80B0FF,0x808080],[0x202020,0xFFFFFF,0xFFFFFF,0x000000,0x489AFF,0x808080],[0x202020,0xFFFFFF,0x323232,0xFFFFFF,0x489AFF,0x808080], _
 					[0xFFFAF0,0x300000,0xFFEAD5,0x300000,0x840240,0xC09090],[0x262F0D,0xF8FFE8,0xF1FFCC,0x101C00,0x489AFF,0x809080],[0x910000,0xFFFFDD,0xF0F000,0x480000,0xEDE1FF,0xC0C080], _
-					[0x202020,0x70EC00,0x383838,0xC9FE10,0x3EFF9E,0x387001],[0x005182,0xFFFFFF,0x004A77,0xFFFFFF,0x05D9FE,0x1A8CFF]]
+					[0x202020,0x70EC00,0x383838,0xC9FE10,0x3EFF9E,0x387001],[0x005182,0xFFFFFF,0x004A77,0xFFFFFF,0x05D9FE,0x1A8CFF], _
+					[0x161616,0xE4E4E4,0x242424,0xF2F2F2,0xCFCFCF,0x7E7E7E]]
+Const $OpusGlassSkin = UBound($SkinsData)+1
+Const $OpusGlassTop = 0xFF1D1D1D,$OpusGlassBottom = 0xFF1D1D1D,$OpusGlassAccent = 0xFFFFFFFF,$OpusFlatBorder = 0xFF2C2C2C,$OpusSelectColor = 0x383838
+Global $OpusGlassPanel[4]
 Const $ThemesOffsetX = 10,$ThemesListY = 25,$SliderThumbFile = "sliderthumb",$SliderThumbExtension = ".png",$SliderBackgrounds = ["sliderbackb.png","sliderbackg.png","sliderbackw.png","sliderbackgb.png","sliderbackr.png"],$AdjustDefaultTime = 60,$SliderTickDefaultColor = 0xA0A0A0,$SliderTick0DefaultColor = 0x606060,$SliderSupportTickDefaultColor = 0x800000
 Const $OnOffSwitchFile = "onoffswitch",$OnOffSwitchExtension = ".png"
 Const $TBS_NOTIFYBEFOREMOVE = 0x0800,$TB_LINEUP = 0,$TB_LINEDOWN = 1,$TB_PAGEUP = 2,$TB_PAGEDOWN = 3,$TB_THUMBPOSITION = 4,$TB_THUMBTRACK = 5,$TB_TOP = 6,$TB_BOTTOM = 7,$TB_ENDTRACK = 8
@@ -458,6 +464,9 @@ Global $SliderTick,$SliderSupportTick,$ThumbSize,$ThumbColorR,$ThumbColorG,$Thum
 Global $SwitchPictures[6][4],$OnOffPicture,$CheckNewerVersion,$CheckNewerWhen,$DownloadReadMe,$DownloadReadMeFile,$ListBoxBrush,$GUISave = -1,$GUISaveSet = -1
 Global $DrawPreAmp,$DrawSliders,$SliderPrevious = -1,$SliderToMove,$SliderLeft,$SliderRight
 Global $CurrentSpeaker = 0,$WriteRefresh = False,$NoChange,$PreAmp,$PreAmpSlider,$Muted,$VolumeMute,$Balance,$BalanceSlider,$Bass,$BassSlider,$Treble,$TrebleSlider,$dBSlidersMax,$Quality,$dBValue,$ProgramMode,$ShowProgramMode,$VolumeShow,$Volume,$VolumeX,$VolumeY,$VolumeWidth,$VolumeHeight,$GUIIcon
+Global $OpusPresetPicker = 0,$OpusChannelPicker = 0,$OpusInputs[256],$OpusInputCount = 0
+Global $OpusBand = -1,$OpusBandTitle = 0,$OpusBandFilter = 0,$OpusBandLabels[0]
+Global $OpusMenuItems[0][2]
 Global $GUIAddConfiguration,$AddConfigurationShow = False,$AddConfigurations,$Configurations,$ConfigurationsForAlways,$ConfigurationsForHotkeys,$ConfigurationsForProcess,$ConfigurationsForDevice,$SelectedConfiguration,$CopySpeaker = False,$CopySpeakerSliders[1][1],$InstallConfigurations,$HideNonDeletables,$Anticlipping,$UIConfiguration[5]
 Global $Automation,$GUIAutomation = -1,$AutomationControlsPreviousTab,$AutomationButtonOff,$AutomationButtonOn,$AutomationButtonWorking,$AutomationHideMessage,$AutomationDeleteWarning,$AutomationSimpleMode,$AutomationSameConfiguration,$AutomationShowProcessID,$AutomationShowAllProcesses,$AutomationShowDeviceIDs
 Global $AutomationControls = [[-1,0,False,True,-1,False]],$AutomationTab1,$AutomationTab2,$AutomationTab3,$AutomationTab4,$AutomationTab5,$RestartedByAutomation = False,$AutomationTimer,$AutomationProcessTimer,$AutomationHelpButton,$AutomationCloseButton
@@ -850,7 +859,7 @@ EndFunc
 
 Func WindowMessagesSystem($Reset = False)
 	If Not $Reset Then
-		Global $ProgramFlow = 0,$ProcessingProgramControl = 0,$GUIWindowMessages = GUICreate("Equalizer Opus window messages")
+		Global $ProgramFlow = 0,$ProcessingProgramControl = 0,$GUIWindowMessages = GUICreate($OpusMessageWindow)
 		GUIRegisterMsg($WM_COPYDATA,"CopyDataMessage")
 		GUIRegisterMsg($WM_APP,"MainActions")
 		GUIRegisterMsg($WM_APP+1,"InterfaceActions")
@@ -3167,9 +3176,10 @@ Func ReadSkin($OverrideFile = $ThemeIniFile)					; read settings of user skin
 			$SkinButtons = False	; no buttons for a selectable theme color scheme
 		EndIf
 	Else
-		$Skin = Number(IniRead($IniFile,"Skin","Skin","0"))
+		$Skin = Number(IniRead($IniFile,"Skin","Skin",$OpusGlassSkin))
 		If $Skin >= 1 Then $SkinButtons = Number(IniRead($IniFile,"Skin","Buttons","0")) = 1	; default no buttons for a selectable color scheme
 	EndIf
+	If $Skin < 0 Or $Skin > $OpusGlassSkin Then $Skin = $OpusGlassSkin
 	$SkinButtonsColors = Number(IniOverrideRead($IniFile,$OverrideFile,"Skin","Buttons Colors","0")) = 1
 	If $Skin = 0 Then
 		$SkinBackColor = $SkinsData[0][0]
@@ -3203,6 +3213,10 @@ Func ReadSkin($OverrideFile = $ThemeIniFile)					; read settings of user skin
 		$SkinButtonTextColor = $SkinTextColor
 		$SkinButtonBackHoverColor = ColorBrighten($SkinBackColor,20)
 	EndIf
+	If $Skin = $OpusGlassSkin Then
+		$SkinButtonBackColor = 0x2A2A2A
+		$SkinButtonBackHoverColor = 0x363636
+	EndIf
 	If $SkinButtonBackColor = 16777215 And Not $SkinButtonsColors Then		; brighten colors leads to white, correct for this
 		$SkinButtonBackColor = ColorBrighten($SkinBackColor,-10)
 		$SkinButtonBackHoverColor = ColorBrighten($SkinBackColor,-20)
@@ -3223,7 +3237,7 @@ Func ReadSkin($OverrideFile = $ThemeIniFile)					; read settings of user skin
 		$SkinListColor = $SkinBoxColor
 		$SkinListTextColor = $SkinInputColor
 	EndIf
-	$GraphicSliders = Number(IniOverrideRead($IniFile,$OverrideFile,"Skin","Graphic Sliders",0)) = 1
+	$GraphicSliders = Number(IniOverrideRead($IniFile,$OverrideFile,"Skin","Graphic Sliders",Int($Skin = $OpusGlassSkin And Not $VisualImpaired))) = 1
 	$SliderThumbNo = Number(IniOverrideRead($IniFile,$OverrideFile,"Skin","Slider Thumb",0))
 	$SliderThumbPosition = Number(IniOverrideRead($IniFile,$OverrideFile,"Skin","Slider Thumb Position",0))
 	$PreAmpSliderThumbPosition = Number(IniOverrideRead($IniFile,$OverrideFile,"Skin","Pre Amp Slider Thumb Position",0))
@@ -3305,16 +3319,17 @@ EndFunc
 
 Func ResetSkin()
 	$GraphicPeakMeter = False
-	$Skin = 0
-	$SkinBackColor = $SkinsData[0][0]
-	$SkinTextColor = $SkinsData[0][1]
-	$SkinBoxColor = $SkinsData[0][2]
-	$SkinInputColor = $SkinsData[0][3]
-	$SkinLinkTextColor = $SkinsData[0][4]
-	$SkinDisabledTextColor = $SkinsData[0][5]
+	$Skin = $OpusGlassSkin
+	$SkinButtons = False
+	$SkinBackColor = $SkinsData[$Skin-2][0]
+	$SkinTextColor = $SkinsData[$Skin-2][1]
+	$SkinBoxColor = $SkinsData[$Skin-2][2]
+	$SkinInputColor = $SkinsData[$Skin-2][3]
+	$SkinLinkTextColor = $SkinsData[$Skin-2][4]
+	$SkinDisabledTextColor = $SkinsData[$Skin-2][5]
 	$SkinListColor = $SkinBoxColor
 	$SkinListTextColor = $SkinInputColor
-	$GraphicSliders = False
+	$GraphicSliders = Not $VisualImpaired
 	$SliderThumbNo = 0
 	$SliderThumbPosition = 0
 	$PreAmpSliderThumbPosition = 0
@@ -3477,9 +3492,9 @@ EndFunc
 Func FirstInstance()
 	If @Compiled = 0 Then Return True					; if test (.au3) then ignore
 
-	Local $wHandle = WinGetHandle("Equalizer Opus window messages")
+	Local $wHandle = WinGetHandle($OpusMessageWindow)
 	If @error Then
-		If Not ProgramIsRunning($ProgramExecutable,$ProgramExecutable64) Then Return True
+		If _Singleton($OpusMessageWindow,1) Then Return True
 		MsgBox(BitOR($MB_OK,$MB_ICONWARNING),$TitleAndVersion,Text(20,$ShortTitle))
 		Return False
 	EndIf
@@ -4010,14 +4025,22 @@ Func CtrlLabelEnable($LabelID,$Enable = True)
 	EndIf
 EndFunc
 
-Func CtrlInput($Input,$X,$Y,$Width = -1,$Height = -1,$TipTextNo = "",$InputMask = "")	; create input
+Func CtrlInput($Input,$X,$Y,$Width = -1,$Height = -1,$TipTextNo = "",$InputMask = "",$Center = False)	; create input
 	If $Height = -1 Then $Height = $InputHeight
-	Local $ControlID = GUICtrlCreateInput("",$X,$Y,$Width,$Height)
+	Local $ControlID
+	If $Skin = $OpusGlassSkin And Not $VisualImpaired Then
+		Local $Alignment = $Center ? $ES_CENTER : $ES_LEFT
+		$ControlID = GUICtrlCreateInput("",$X,$Y,$Width,$Height,BitOR($ES_AUTOHSCROLL,$WS_TABSTOP,$Alignment),0)
+		#forceref $Center
+	Else
+		$ControlID = GUICtrlCreateInput("",$X,$Y,$Width,$Height)
+	EndIf
 	If $Skin >= 1 Then
 		GUICtrlSetColor(-1,$SkinInputColor)	; color text
 		GUICtrlSetBkColor(-1,$SkinBoxColor)	; color background
 	EndIf
-	GUICtrlSetData(-1,$Input)
+	GUICtrlSetData($ControlID,$Input)
+	If $Skin = $OpusGlassSkin And Not $VisualImpaired And $OpusGlassPanel[3] And _WinAPI_GetParent(GUICtrlGetHandle($ControlID)) = $GUI Then OpusInsetInput($ControlID,$X,$Y,$Width,$Height)
 	If $InputMask <> "" Then _NumberBoxAdd($ControlID,$InputMask)
 	If Not IsNumber($TipTextNo) And $TipTextNo = "" Then Return $ControlID
 	GUIToolTip($GUIsToolTip,IsNumber($TipTextNo) ? $Text[$TipTextNo] : $TipTextNo,GUICtrlGetHandle($ControlID))
@@ -4570,13 +4593,20 @@ Func GraphReadTags($GraphBitmap)
 EndFunc
 
 Func DrawSlider($Graphics,$Thumb,$Background, ByRef $Sliders,$Slider,$X,$Y,$Width,$Height,$ThumbWidth,$ThumbHeight,$ThumbOffset,$Hover = False)				; draw a slider with gdi+
-	Local $GraphBitmap,$GraphBuffer,$BackColor,$ThumbColor,$TickLeftX,$TickRightX,$TickWidth,$TickY,$BrushClear,$PenLine,$PenLine0,$ThumbPenLine,$ThumbY,$Attributes,$Matrix
+	Local $BackColor = $Sliders[$Slider][3] = -1 ? $Sliders[$Slider][5] : $Sliders[$Slider][3]
+	Local $ThumbColor = $Sliders[$Slider][4] = -1 ? $Sliders[$Slider][6] : $Sliders[$Slider][4]
+	If $OpusGlassPanel[3] Then
+		Local $Value = (Number(GUICtrlRead($dBValues[$Slider]))+$dBLimit)/(2*$dBLimit)
+		Local $Enabled = Number(GUICtrlRead($Frequencies[$Slider])) > 0 And _
+			($Equalizer[$CurrentSpeaker][0][4] Or ($Equalizer[$CurrentSpeaker][5][$Slider] = 0 And $FilterTypes[$Equalizer[$CurrentSpeaker][4][$Slider]][1]))
+		OpusDrawRail($Graphics,$X,$Y,$Width,$Height,$Value,True,$Enabled,$Hover Or $OpusBand = $Slider Or ($ArrowKeysUsed And $SliderToMove = $Slider),$BackColor,$ThumbColor)
+		Return
+	EndIf
+	Local $GraphBitmap,$GraphBuffer,$TickLeftX,$TickRightX,$TickWidth,$TickY,$BrushClear,$PenLine,$PenLine0,$ThumbPenLine,$ThumbY,$Attributes,$Matrix
 
 	$GraphBitmap = _GDIPlus_BitmapCreateFromGraphics($Width,$Height,$Graphics)
 	$GraphBuffer = _GDIPlus_ImageGetGraphicsContext($GraphBitmap)
 
-	$BackColor = $Sliders[$Slider][3] = -1 ? $Sliders[$Slider][5] : $Sliders[$Slider][3]
-	$ThumbColor = $Sliders[$Slider][4] = -1 ? $Sliders[$Slider][6] : $Sliders[$Slider][4]
 	$ThumbY = Round(($Height-$ThumbHeight)*((-GUICtrlRead($dBValues[$Slider])+$dBLimit)/(2*$dBLimit))+$ThumbOffset/2)
 	If $ArrowKeysUsed And $SliderToMove = $Slider Then
 		$BrushClear = _GDIPlus_BrushCreateSolid(0xFF000000+$SkinSliderBackColor)
@@ -4682,6 +4712,10 @@ Func DrawSlider($Graphics,$Thumb,$Background, ByRef $Sliders,$Slider,$X,$Y,$Widt
 EndFunc
 
 Func DrawPreAmp($Graphics,$Thumb,$Background,$X,$Y,$Width,$Height,$ThumbWidth,$ThumbHeight,$ThumbOffset,$Clear = True,$Hover = False)				; draw a pre amp slider with gdi+
+	If $OpusGlassPanel[3] Then
+		OpusDrawRail($Graphics,$X,$Y,$Width,$Height,(Number(GUICtrlRead($PreAmp))+$dBPreAmpLimit)/(2*$dBPreAmpLimit),False,True,$Hover)
+		Return
+	EndIf
 	Local $GraphBitmap,$GraphBuffer,$TickTopY,$TickBottomY,$TickHeight,$TickX,$BrushClear,$PenLine,$PenLine0,$ThumbPenLine,$ThumbX,$Attributes,$Matrix
 
 	$GraphBitmap = _GDIPlus_BitmapCreateFromGraphics($Width,$Height,$Graphics)
@@ -4792,6 +4826,7 @@ EndFunc
 
 Func SetMoveSlider($Slider)
 	$SliderToMove = $Slider
+	If $OpusBandTitle And $Slider >= 0 Then OpusSelectBand($Slider)
 	If $SliderToMove = -1 Then
 		GUICtrlSetState($SliderLeft,$GUI_DISABLE)
 		GUICtrlSetState($SliderRight,$GUI_DISABLE)
@@ -10239,13 +10274,20 @@ Func Equalizer()
 	Const $PeakMetersRunningPeakWidth = 5,$PeakMetersRunningPeakTimer = 1000
 	Local $AddConfigurationsButton,$AddConfigurationFile,$ConfigurationsWidth,$WindowWidthMinimum,$WindowWidth,$WindowHeight,$GUIInactive = False,$dBSliderWidth = $dBSliderThumbWidth+18,$dBThumbWidth,$ButtonsX,$ButtonMargin,$dBSlidersX = 80,$dBSlidersY = 60,$RightPaneSpace,$aMsg,$Exit,$FileDialog,$File,$dBSlider,$ConfigurationHotKey,$PreviousdBGain,$PreviousPreAmp,$NewPreAmp,$Scrollbar,$PreviousScrollOffsetX
 	Local $Property,$aCursorInfoMain,$aCursorInfoTray,$aCursorInfoVolume,$UsedControlMain = 0,$UsedControlTray = 0,$UsedControlVolume = 0
-	Local $ProgramMinimized = False,$IconX,$IconY = 3,$Write,$IdleSave = -1,$IdleSaveTimer,$VolumeDragX = 0,$VolumeDragY = 0,$DonateX
+	Local $ProgramMinimized = False,$IconX,$IconY = 3,$Write,$IdleSave = -1,$IdleSaveTimer,$VolumeDragX = 0,$VolumeDragY = 0
 	Local $DeviceTimer,$DrawGraphicPeakMeter,$PeakMeter,$PeakMeterX,$PeakMeterY,$PeakMeterWidth,$Anticlip,$AnticlipLabel,$NoPeak,$Peak,$WidthDelta,$PeakMetersRight,$PeakTaskBar,$PeakTaskBarLabel,$PeakValuesStruct,$PeakValueChannel
 	Local $VolumeValue = 0,$VolumeMeter,$VolumeMutedPrevious = 0,$VolumeMutedLabel,$NewVolume,$PreAmpX = 5,$SpeakerX,$SwitchX,$SwitchY
 	Local $ImportButton,$ImportResult,$AutoEQButton,$AutoEQResult
 	Local $PreAmpDummy,$FrequencyDummy,$Frequency10Dummy,$FrequenciesSet1,$FrequenciesSet2,$FrequenciesSet3,$FrequenciesSet4,$Flatten,$Expand,$Compress,$SaveDummy,$Save,$HotKey,$Rename,$ConfigurationRename,$Delete,$Shortcut,$Export,$About,$SettingsDummy,$Settings,$ExpertMode
 	Local $SpeakersDummy,$SpeakersY,$SpeakersButtonMargin,$Speaker,$HoverSpeaker,$MultiSpeaker,$Speakers,$SpeakerToPaste,$SpeakersAction = 0
 	Local $IncreaseSliders,$AddSliders,$DecreaseSliders,$RemoveSliders,$DeviceInstalled = 1,$Commands,$DelayUpDown,$ShowTest,$ResultConfiguration,$PreviousSlider
+	Local $Compact = $ProgramMode > 0 And Not $Minimized And Not $ConfigurationsMaximized And Not $VisualImpaired
+	Local $Advanced = $ProgramMode = 0 And Not $Minimized
+	Local $OpusAdvanced = $Advanced And Not $ConfigurationsMaximized And Not $VisualImpaired
+	Local $OpusHeader = $Compact Or $OpusAdvanced
+	Local $AdvancedPaneWidth = $OpusAdvanced ? 16 : 20+Max($RightPaneWidth,$DeviceListWidth)
+	Local $CompactFooterY,$PresetActions,$SimpleMode,$PresetIndex,$ExportPeace,$BandSets,$HelpMenu
+	Local $BandEditorY,$OpusFooterY,$ToolsMenu,$OpusSettingsMenu,$ChannelsMenu,$ChannelsToggle,$ChannelsOpen = False,$ChannelIndex
 	Local $ConfigNo,$PreviousConfigNo,$CurrentConfigNo,$FilterSlider,$GUIFiltersY,$NoGUIFilterShow = False
 	Local $CalculateLines = False,$RedrawLabels = False,$GraphSliderAdjust = -1,$GraphOverlayAdjust = False,$GraphHandleGain
 	Local $GraphOverlayMouseX,$GraphOverlayMouseY,$GraphAdjustMouseX,$GraphAdjustOffsetX,$GraphAdjustSizeX,$GraphAdjustMouseY,$GraphAdjustOffsetY,$GraphAdjustSizeY,$GraphAdjustDLL
@@ -10254,11 +10296,11 @@ Func Equalizer()
 	Local $EffectsLineColor = -1,$WriteRotaryKnob = -1,$SelectedRotaryKnob = -1,$UseEffectDelay = 0,$EffectDelayTimer,$TableRow,$TableColumn,$TableColumn2,$Routings
 	Local $StartupDateTimeTimer,$ProgramControlTimer,$ButtonHoverTimer,$NotForceMuted,$ForceMuted,$ShowSecondaryDeviceTimer,$SecondaryName
 	Local $HoverConfiguration,$HoverConfigurationName,$HoverConfigurationFile,$HoverConfigurationDescription,$HoverConfigurationWebpage,$HoverConfigurationTimer,$HoverConfigurationHover,$SameConfiguration,$SameConfigurationLabel,$ConfigurationsAlwaysSetDelete
-	Local $Donate,$DonatePayPalImage,$ProcessMidiData,$MidiFeature,$MidiDataNew,$MidiData[1][3],$aMsgMidi,$MidiSelectedFeatureControl = -1,$MidiApplyValue,$PID
+	Local $Donate,$ProcessMidiData,$MidiFeature,$MidiDataNew,$MidiData[1][3],$aMsgMidi,$MidiSelectedFeatureControl = -1,$MidiApplyValue,$PID
 
 	If $ProgramMode = 0 Then
 		$ConfigurationsWidth = $ConfigurationsListWidth
-		$WindowWidthMinimum = 570+$ConfigurationsWidth
+		$WindowWidthMinimum = $OpusAdvanced ? 744 : 570+$ConfigurationsWidth
 	Else
 		$ConfigurationsWidth = 200
 		$WindowWidthMinimum = 470+$ConfigurationsWidth
@@ -10313,7 +10355,7 @@ Func Equalizer()
 		$ButtonMargin = 10
 		$InputHeight = 20
 		If $ProgramMode = 0 Then
-			$WindowWidth = $dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10+Max($RightPaneWidth,$DeviceListWidth)+10
+			$WindowWidth = $dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+$AdvancedPaneWidth
 		Else
 			$WindowWidth = $dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10+$dBSliderWidth
 		EndIf
@@ -10324,7 +10366,7 @@ Func Equalizer()
 			$dBThumbWidth -= 1
 			$dBSliderWidth = $dBThumbWidth+18
 			If $ProgramMode = 0 Then
-				$WindowWidth = $dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10+Max($RightPaneWidth,$DeviceListWidth)+10
+				$WindowWidth = $dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+$AdvancedPaneWidth
 			Else
 				$WindowWidth = $dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10
 			EndIf
@@ -10336,7 +10378,7 @@ Func Equalizer()
 
 		$dBSlidersY += ($BalanceOnMain ? $PreAmpSliderHeight : 0)+($BassOnMain ? $PreAmpSliderHeight : 0)+($TrebleOnMain ? $PreAmpSliderHeight : 0)
 		If $ProgramMode = 0 Then
-			If $ConfigurationsListHeight <= 145 Then
+			If $ConfigurationsListHeight <= 145 And Not $OpusAdvanced Then
 				$SqueezedY = True
 				$ButtonMargin = 1
 				$InputHeight = 17
@@ -10345,7 +10387,7 @@ Func Equalizer()
 			Else
 				$WindowHeight = $dBSlidersY+$dBSliderHeight+Round(5.5*$InputHeight)+$ConfigurationsListHeight+10
 			EndIf
-			If $WindowHeight > WorkAreaHeight()-WindowBordersHeight() Then
+			If Not $OpusAdvanced And $WindowHeight > WorkAreaHeight()-WindowBordersHeight() Then
 				$SqueezedY = True
 				$ButtonMargin = 1
 				$InputHeight = 17
@@ -10364,6 +10406,10 @@ Func Equalizer()
 			$WindowHeight = $ConfigurationsListHeight+$ButtonSmallHeight
 		EndIf
 	EndIf
+	If $Compact Then
+		$CompactFooterY = $dBSlidersY+$dBSliderY+$dBSliderHeight+Round(1.5*$InputHeight)+2
+		$WindowHeight = $CompactFooterY+$ButtonHeight+31
+	EndIf
 	$RightPaneSpace = 0
 	If Not $Minimized And $WindowWidth < $WindowWidthMinimum Then
 		If $ProgramMode = 0 Then
@@ -10372,14 +10418,23 @@ Func Equalizer()
 		EndIf
 		$WindowWidth = $WindowWidthMinimum
 	EndIf
+	If $OpusAdvanced Then
+		$dBSliderWidth += Max(0,Min(32,Floor(($WindowWidth-$dBSlidersX-$AdvancedPaneWidth)/$dBSlidersMax)-$dBSliderStepX-$dBSliderWidth))
+		$BandEditorY = $dBSlidersY+$dBSliderY+$dBSliderHeight+$InputHeight+10
+		$OpusFooterY = $BandEditorY+36
+		$WindowHeight = $OpusFooterY+65
+		ReDim $OpusBandLabels[$dBSlidersMax]
+	EndIf
 	$IconX = $WindowWidth-54
 	$PreAmpSliderWidth = Min($dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)-$PreAmpSliderX-30,600)
 	$ButtonsX = $dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10
 	If $WindowWidth+_WinAPI_GetSystemMetrics(32) <= WorkAreaWidthAtPoint($WindowPosition[0],$WindowPosition[1]) Then	; does window fit on screen?
+		$OpusInputCount = 0
 		$GUI = GUICreate("",$WindowWidth,$WindowHeight,$WindowPosition[0],$WindowPosition[1],BitOR($WS_MINIMIZEBOX,$WS_CAPTION,$WS_POPUP,$WS_SYSMENU))
 		$Scrollbar = False
 		WriteToLog("Main " & ($Minimized ? "minimized " : "") & "window created " & ($ConfigurationsMaximized ? " with configurations list maximized" : ""))
 	Else
+		$OpusInputCount = 0
 		$GUI = GUICreate("",WorkAreaWidthAtPoint($WindowPosition[0],$WindowPosition[1])-2*_WinAPI_GetSystemMetrics(32),$WindowHeight+_WinAPI_GetSystemMetrics(3),$WindowPosition[0],$WindowPosition[1],BitOR($WS_MINIMIZEBOX,$WS_CAPTION,$WS_POPUP,$WS_SYSMENU))
 		_GUIScrollbars_Generate($GUI,$WindowWidth,0,0,0,True)					; create scrollbars if window width exceeds
 		WriteToLog("Main " & ($Minimized ? "minimized " : "") & "window with scrollbar created" & ($ConfigurationsMaximized ? " and with configurations list maximized" : ""))
@@ -10397,6 +10452,17 @@ Func Equalizer()
 		DllCall($DwmapiDLL,"long","DwmSetWindowAttribute","hwnd",$GUI,"dword",36,"dword*",ColorRGBtoBGR($SkinTextColor),"dword",4)	; bar title color, Windows 11 only
 		GUISetBkColor($SkinBackColor)
 	EndIf
+	If $Skin = $OpusGlassSkin Then
+		DllCall($DwmapiDLL,"long","DwmSetWindowAttribute","hwnd",$GUI,"dword",20,"int*",1,"dword",4)
+		If $DrawSlider And Not $Minimized And Not $ConfigurationsMaximized And Not $VisualImpaired And _
+				Not $ThemeThumb And $SliderThumbNo = 0 And $SliderThumbPosition = 0 And $PreAmpSliderThumbPosition = 0 Then
+			$OpusGlassPanel[0] = $dBSlidersX-6
+			$OpusGlassPanel[1] = $dBSlidersY+$dBSliderY
+			$OpusGlassPanel[2] = $OpusAdvanced ? $WindowWidth-$OpusGlassPanel[0]-12 : $ButtonsX-$dBSlidersX+2
+			$OpusGlassPanel[3] = $dBSliderHeight
+			GUIRegisterMsg($WM_ERASEBKGND,"OpusPaintGlass")
+		EndIf
+	EndIf
 	SetF1($HelpFile,"index.htm")
 	SetEqualizerTitle()
 	GUISetFont($FontSize)
@@ -10409,7 +10475,18 @@ Func Equalizer()
 	EndIf
 	$MainProgramErrorLabel = 0
 	$MainProgramLabel = 0
-	If Not $Minimized And Not $VisualImpaired And Not $ConfigurationsMaximized Then
+	Local $HeaderWidth = WindowClientWidth($GUI)
+	If $OpusHeader Then
+		$SwitchX = $HeaderWidth-116
+		$SwitchY = 3
+		Local $StatusY = ($OpusAdvanced ? $OpusFooterY+54 : $CompactFooterY+$ButtonHeight+7)
+		If $OpusPreview And Not $OpusAdvanced Then
+			$MainProgramLabel = CtrlLabel(OpusPreviewStatus(),12,$StatusY,$WindowWidth-24)
+		EndIf
+		$MainProgramErrorLabel = CtrlLabel("",12,$StatusY,$WindowWidth-24)
+		GUICtrlSetColor(-1,$COLOR_RED)
+		GUICtrlSetState(-1,$GUI_HIDE)
+	ElseIf Not $Minimized And Not $VisualImpaired And Not $ConfigurationsMaximized Then
 		$MainProgramErrorLabel = CtrlLabel("",$ExplanationX,$ExplanationY,$SwitchX-$ExplanationX-5)
 		GUICtrlSetColor(-1,$COLOR_RED)
 		GUICtrlSetState(-1,$GUI_HIDE)
@@ -10424,23 +10501,28 @@ Func Equalizer()
 	If $ProgramMode > 0 Then $IconY -= _GDIPlus_ImageGetHeight($IconFile)+10
 	$GUIIcon = GUICtrlCreatePic("",$IconX,$IconY,_GDIPlus_ImageGetWidth($IconFile),_GDIPlus_ImageGetHeight($IconFile))
 	_WinAPI_DeleteObject(GUICtrlSendMsg($GUIIcon,$STM_SETIMAGE,$IMAGE_BITMAP,_GDIPlus_BitmapCreateHBITMAPFromBitmap($IconFile)))
-	If $Minimized Then GUICtrlSetState(-1,$GUI_DISABLE+$GUI_HIDE)		; hide at minimized or easy mode
+	If $Minimized Or $OpusAdvanced Then GUICtrlSetState(-1,$GUI_DISABLE+$GUI_HIDE)
 	GUIToolTip($GUIsToolTip,$Text[29],GUICtrlGetHandle($GUIIcon))
 	; on/off
-	If $VisualImpaired Then
+	Local $TextSwitch = $OpusHeader Or ($Skin = $OpusGlassSkin And $Advanced And Not $VisualImpaired)
+	If $TextSwitch Then
+		$OnSwitch = OpusButton(OpusText("Desativar EQ","Disable EQ"),$SwitchX,$SwitchY,$OpusHeader ? 104 : 84,22)
+	ElseIf $VisualImpaired Then
 		$OnSwitch = GUICtrlCreateButton(Text(53,$ShortTitle),$SwitchX,$SwitchY,_GDIPlus_ImageGetWidth($OnSwitchFile),_GDIPlus_ImageGetHeight($OnSwitchFile))
 	Else
 		$OnSwitch = GUICtrlCreatePic("",$SwitchX,$SwitchY,_GDIPlus_ImageGetWidth($OnSwitchFile),_GDIPlus_ImageGetHeight($OnSwitchFile))
 	EndIf
 	GUIToolTip($GUIsToolTip,Text(27,$ShortTitle),GUICtrlGetHandle($OnSwitch))
-	If Not $VisualImpaired Then _WinAPI_DeleteObject(GUICtrlSendMsg($OnSwitch,$STM_SETIMAGE,$IMAGE_BITMAP,$BMPOnSwitch))
-	If $VisualImpaired Then
+	If Not $VisualImpaired And Not $TextSwitch Then _WinAPI_DeleteObject(GUICtrlSendMsg($OnSwitch,$STM_SETIMAGE,$IMAGE_BITMAP,$BMPOnSwitch))
+	If $TextSwitch Then
+		$OffSwitch = OpusButton(OpusText("Ativar EQ","Enable EQ"),$SwitchX,$SwitchY,$OpusHeader ? 104 : 84,22)
+	ElseIf $VisualImpaired Then
 		$OffSwitch = GUICtrlCreateButton(Text(54,$ShortTitle),$SwitchX,$SwitchY,_GDIPlus_ImageGetWidth($OffSwitchFile),_GDIPlus_ImageGetHeight($OffSwitchFile))
 	Else
 		$OffSwitch = GUICtrlCreatePic("",$SwitchX,$SwitchY,_GDIPlus_ImageGetWidth($OffSwitchFile),_GDIPlus_ImageGetHeight($OffSwitchFile))
 	EndIf
 	GUIToolTip($GUIsToolTip,Text(28,$ShortTitle),GUICtrlGetHandle($OffSwitch))
-	If Not $VisualImpaired Then _WinAPI_DeleteObject(GUICtrlSendMsg($OffSwitch,$STM_SETIMAGE,$IMAGE_BITMAP,$BMPOffSwitch))
+	If Not $VisualImpaired And Not $TextSwitch Then _WinAPI_DeleteObject(GUICtrlSendMsg($OffSwitch,$STM_SETIMAGE,$IMAGE_BITMAP,$BMPOffSwitch))
 	If Not $Minimized Then
 		If $OnOffSwitch Then
 			GUICtrlSetState($OnSwitch,$GUI_SHOW)
@@ -10474,11 +10556,17 @@ Func Equalizer()
 		CtrlLabel("-" & $dBPreAmpLimit & " dB",$PreAmpSliderX-31,$PreAmpY+3,31,-1,"",$SS_RIGHT)
 		CtrlLabel($dBPreAmpLimit & " dB",$PreAmpSliderX+$PreAmpSliderWidth+1,$PreAmpY+3)
 		CtrlLabel(33,$PreAmpX,$dBSlidersY+3)
-		CtrlLabel($Text[36] & " " & $dBLimit & " dB",$PreAmpX,$dBSlidersY+5+$dBSliderY)
-		CtrlLabel($Text[36] & " 0 dB",$PreAmpX,$dBSlidersY+5+$dBSliderHeight/2+8)
-		CtrlLabel($Text[36] & " -" & $dBLimit & " dB",$PreAmpX,$dBSlidersY+$dBSliderHeight-1)
-		CtrlLabel(37,$PreAmpX,$dBSlidersY+$dBSliderY+$dBSliderHeight+3)
-		If $ProgramMode = 0 Then		; expert mode
+		If $OpusHeader Then							; compact right-aligned gain axis
+			CtrlLabel("+" & $dBLimit & " dB",$PreAmpX,$dBSlidersY+5+$dBSliderY,$dBSlidersX-$PreAmpX-12,-1,"",$SS_RIGHT)
+			CtrlLabel("0 dB",$PreAmpX,$dBSlidersY+5+$dBSliderHeight/2+8,$dBSlidersX-$PreAmpX-12,-1,"",$SS_RIGHT)
+			CtrlLabel(ChrW(8722) & $dBLimit & " dB",$PreAmpX,$dBSlidersY+$dBSliderHeight-1,$dBSlidersX-$PreAmpX-12,-1,"",$SS_RIGHT)
+		Else
+			CtrlLabel($Text[36] & " " & $dBLimit & " dB",$PreAmpX,$dBSlidersY+5+$dBSliderY)
+			CtrlLabel($Text[36] & " 0 dB",$PreAmpX,$dBSlidersY+5+$dBSliderHeight/2+8)
+			CtrlLabel($Text[36] & " -" & $dBLimit & " dB",$PreAmpX,$dBSlidersY+$dBSliderHeight-1)
+		EndIf
+		CtrlLabel($OpusHeader ? OpusText("Ganho (dB)","Gain (dB)") : 37,$PreAmpX,$dBSlidersY+$dBSliderY+$dBSliderHeight+3)
+		If $ProgramMode = 0 And Not $OpusAdvanced Then		; expert mode
 			CtrlLabel(38,$PreAmpX,$dBSlidersY+$dBSliderY+$dBSliderHeight+$InputHeight+3)
 			CtrlLabel(39,$PreAmpX,$dBSlidersY+$dBSliderY+$dBSliderHeight+2*$InputHeight+3)
 		EndIf
@@ -10620,9 +10708,14 @@ Func Equalizer()
 		$FilterHoverBitmap = Rectangle($Graphics,$dBSliderWidth-1,$InputHeight-4,True)
 	EndIf
 	For $dBSlider = 0 To $dBSlidersMax-1			; add frequencies input controls, gain sliders and input controls, filter qualities input controls
-		$Frequencies[$dBSlider] = CtrlInput("",$dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX),$dBSlidersY,$dBSliderWidth,-1,"","99999.99")
+		$Frequencies[$dBSlider] = CtrlInput("",$dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX),$dBSlidersY,$dBSliderWidth,-1,"","99999.99",True)
 		If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)		; hide at minimized
 		If $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_DISABLE)		; disable in easy mode
+		If $OpusAdvanced Then
+			OpusInsetInput($Frequencies[$dBSlider],180,$BandEditorY,70,22)
+			GUICtrlSetState($Frequencies[$dBSlider],$GUI_HIDE)
+			$OpusBandLabels[$dBSlider] = CtrlLabel("",$dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX),$dBSlidersY+2,$dBSliderWidth,-1,"",BitOR($SS_CENTER,$SS_NOTIFY))
+		EndIf
 		$FrequencyDummy = GUICtrlCreateDummy()
 		$Frequency10Dummy = GUICtrlCreateDummy()
 		$dBSliders[$dBSlider] = GUICtrlCreateSlider($dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX),$dBSlidersY+$dBSliderY,$dBSliderWidth,$dBSliderHeight,BitOR($TBS_VERT,$TBS_BOTH,$TBS_AUTOTICKS,$TBS_FIXEDLENGTH),$WS_EX_TRANSPARENT)
@@ -10633,11 +10726,15 @@ Func Equalizer()
 		_GUICtrlSlider_SetPageSize($dBSliders[$dBSlider],$MousewheelValue*$dBMultiplier)
 		_GUICtrlSlider_SetLineSize($dBSliders[$dBSlider],$MousewheelValue*$dBMultiplier)
 		If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)							; hide at minimized
-		$dBValues[$dBSlider] = CtrlInput("",$dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX),$dBSlidersY+$dBSliderY+$dBSliderHeight+1,$dBSliderWidth,-1,"","-999.99")
+		$dBValues[$dBSlider] = CtrlInput("",$dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX),$dBSlidersY+$dBSliderY+$dBSliderHeight+1,$dBSliderWidth,-1,"","-999.99",True)
 		If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)							; hide at minimized
-		$Qualities[$dBSlider] = CtrlInput("",$dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX),$dBSlidersY+$dBSliderY+$dBSliderHeight+1+$InputHeight,$dBSliderWidth,-1,"","999.999")
+		$Qualities[$dBSlider] = CtrlInput("",$dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX),$dBSlidersY+$dBSliderY+$dBSliderHeight+1+$InputHeight,$dBSliderWidth,-1,"","999.999",True)
 		If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)		; hide at minimized or easy mode
-		$FiltersPositions[$dBSlider][0] = $dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX)
+		If $OpusAdvanced Then
+			OpusInsetInput($Qualities[$dBSlider],278,$BandEditorY,64,22)
+			GUICtrlSetState($Qualities[$dBSlider],$GUI_HIDE)
+		EndIf
+		$FiltersPositions[$dBSlider][0] = $OpusAdvanced ? -5000 : $dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX)
 		$FiltersPositions[$dBSlider][1] = $dBSlidersY+$dBSliderY+$dBSliderHeight+2+2*$InputHeight
 		If Not $VisualImpaired And $Skin >= 1 And Not $SkinButtons Then
 			$FiltersPositions[$dBSlider][4] = $FilterImages[$Equalizer[$CurrentSpeaker][4][$dBSlider]][0]
@@ -10727,39 +10824,15 @@ Func Equalizer()
 	GUIToolTip($GUIsToolTip,$Text[57],GUICtrlGetHandle($AutoEQButton))
 	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
 
-	; frequencies sets buttons
-	$FrequenciesSet1 = GUICtrlCreateButton($Text[50] & " 1",$dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10,$dBSlidersY,$ButtonSmallWidth,$ButtonSmallHeight)
-	GUICtrlSetFont(-1,$FontSize-1)
-	If $Skin >= 1 And Not $SkinButtons Then
-		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
-		GUICtrlSetColor(-1,$SkinButtonTextColor)
+	$FrequenciesSet1 = GUICtrlCreateDummy()
+	$FrequenciesSet2 = GUICtrlCreateDummy()
+	$FrequenciesSet3 = GUICtrlCreateDummy()
+	$FrequenciesSet4 = GUICtrlCreateDummy()
+	If $Advanced Then
+		$BandSets = OpusButton(OpusText("Conjuntos de bandas...","Band sets..."),$ButtonsX,$dBSlidersY, _
+			Max($RightPaneWidth,$DeviceListWidth),$ButtonSmallHeight)
+		GUIToolTip($GUIsToolTip,$OpusAdvanced ? OpusText("Conjuntos de frequ" & ChrW(234) & "ncias e ajustes em grupo","Frequency sets and grouped adjustments") : $Text[52],GUICtrlGetHandle($BandSets))
 	EndIf
-	GUIToolTip($GUIsToolTip,$Text[51] & " 10, 21, 42, 83, 166, 333, 667, 1000, 2000, 4000, 8000, 16000, 20000 Hz" & @CRLF & $Text[52],GUICtrlGetHandle($FrequenciesSet1))
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
-	$FrequenciesSet2 = GUICtrlCreateButton($Text[50] & " 2",$dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10+$ButtonSmallWidth+3+Min($RightPaneSpace,$RightPaneSpacing)/3,$dBSlidersY,$ButtonSmallWidth,$ButtonSmallHeight)
-	GUICtrlSetFont(-1,$FontSize-1)
-	If $Skin >= 1 And Not $SkinButtons Then
-		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
-		GUICtrlSetColor(-1,$SkinButtonTextColor)
-	EndIf
-	GUIToolTip($GUIsToolTip,$Text[51] & " 16, 32, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 Hz" & @CRLF & $Text[52],GUICtrlGetHandle($FrequenciesSet2))
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
-	$FrequenciesSet3 = GUICtrlCreateButton($Text[50] & " 3",$dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10+2*($ButtonSmallWidth+3)+Min($RightPaneSpace,$RightPaneSpacing)/1.5,$dBSlidersY,$ButtonSmallWidth,$ButtonSmallHeight)
-	GUICtrlSetFont(-1,$FontSize-1)
-	If $Skin >= 1 And Not $SkinButtons Then
-		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
-		GUICtrlSetColor(-1,$SkinButtonTextColor)
-	EndIf
-	GUIToolTip($GUIsToolTip,$Text[51] & " 20, 39, 78, 156, 313, 625, 1250, 2500, 5000, 10000, 20000 Hz" & @CRLF & $Text[52],GUICtrlGetHandle($FrequenciesSet3))
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
-	$FrequenciesSet4 = GUICtrlCreateButton($Text[50] & " 4",$dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10+3*($ButtonSmallWidth+3)+Min($RightPaneSpace,$RightPaneSpacing),$dBSlidersY,$ButtonSmallWidth,$ButtonSmallHeight)
-	GUICtrlSetFont(-1,$FontSize-1)
-	If $Skin >= 1 And Not $SkinButtons Then
-		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
-		GUICtrlSetColor(-1,$SkinButtonTextColor)
-	EndIf
-	GUIToolTip($GUIsToolTip,$Text[51] & " 20, 25, 32, 40, 63, 80, 100, 125, 160, 200, 250, 315, 400, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 6300, 8000, 10000, 12500, 16000, 20000 Hz" & @CRLF & $Text[52],GUICtrlGetHandle($FrequenciesSet4))
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
 
 	; equalizer shape buttons
 	$Flatten = GUICtrlCreateButton($Text[80],$ButtonsX,$dBSlidersY+$dBSliderY,$ButtonWidth,$ButtonHeight)
@@ -10822,7 +10895,7 @@ Func Equalizer()
 
 	; target speakers
 	$SpeakersY = $dBSlidersY+$dBSliderY+2*($ButtonHeight+5)
-	If Not $Minimized And $ProgramMode = 0 Then CtrlLabel(150,$ButtonsX,$SpeakersY)
+	If $Advanced And Not $OpusAdvanced Then CtrlLabel(150,$ButtonsX,$SpeakersY)
 	If Not $VisualImpaired And $Skin >= 1 And Not $SkinButtons Then
 		$SpeakerToggle = GUICtrlCreatePic("",$RightPaneSpace+$ButtonsX+$SpeakersWidth+8,$SpeakersY+2,_GDIPlus_ImageGetWidth($SpeakerToggleFile),_GDIPlus_ImageGetHeight($SpeakerToggleFile))
 		_WinAPI_DeleteObject(GUICtrlSendMsg($SpeakerToggle,$STM_SETIMAGE,$IMAGE_BITMAP,_GDIPlus_BitmapCreateHBITMAPFromBitmap(_GDIPlus_BitmapCreateApplyEffect($SpeakerToggleFile,$hSkinTextEffect))))
@@ -10903,13 +10976,21 @@ Func Equalizer()
 	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
 
 	; device list
-	If $ProgramMode = 0 Then
-		$Devices = GUICtrlCreateCombo("",$ButtonsX,$dBSlidersY+$dBSliderY+2*($ButtonHeight+4)+23+$SpeakersHeight,Max($RightPaneWidth,$DeviceListWidth)+$RightPaneSpace-20,$ButtonHeight,$CBS_DROPDOWNLIST+$WS_VSCROLL)
+	If $OpusAdvanced Then
+		$Devices = OpusCombo(55,$OpusFooterY,186,24)
+	ElseIf $ProgramMode = 0 Then
+		$Devices = GUICtrlCreateCombo("",$ButtonsX,$dBSlidersY+$dBSliderY+2*($ButtonHeight+4)+23+$SpeakersHeight,Max($RightPaneWidth,$DeviceListWidth)+$RightPaneSpace-20,$ButtonHeight,OpusComboStyle())
+	ElseIf $Compact Then
+		$Devices = GUICtrlCreateCombo("",63,$CompactFooterY,Min(255,$WindowWidth-410),$ButtonHeight,OpusComboStyle())
 	Else
-		$Devices = GUICtrlCreateCombo("",$WindowWidth-Max($RightPaneWidth,$DeviceListWidth)-10,$dBSlidersY+$dBSliderY+$dBSliderHeight+1.5*$InputHeight,Max($RightPaneWidth,$DeviceListWidth)-20,$ButtonHeight,$CBS_DROPDOWNLIST+$WS_VSCROLL)
+		$Devices = GUICtrlCreateCombo("",$WindowWidth-Max($RightPaneWidth,$DeviceListWidth)-10,$dBSlidersY+$dBSliderY+$dBSliderHeight+1.5*$InputHeight,Max($RightPaneWidth,$DeviceListWidth)-20,$ButtonHeight,OpusComboStyle())
 	EndIf
 	If $Skin >= 1 Then
-		_WinAPI_SetWindowTheme(GUICtrlGetHandle($Devices),"","")
+		If $OpusHeader And $Skin = $OpusGlassSkin Then
+			OpusDarkControl($Devices)
+		Else
+			_WinAPI_SetWindowTheme(GUICtrlGetHandle($Devices),"","")
+		EndIf
 		GUICtrlSetBkColor(-1,$SkinBoxColor)
 		GUICtrlSetColor(-1,$SkinInputColor)
 	EndIf
@@ -10917,6 +10998,7 @@ Func Equalizer()
 	_GUICtrlComboBox_SetDroppedWidth(-1,Max(300,$DeviceListWidth))
 	If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)
 	FillDevicesList($Devices,$DeviceIDs)
+	If $OpusHeader Then CtrlLabel(OpusText("Sa" & ChrW(237) & "da","Output"),12,($OpusAdvanced ? $OpusFooterY : $CompactFooterY)+4,44)
 	SetSampleRate()
 	If $ProgramMode = 0 Then
 		$Configurator = GUICtrlCreateButton($VisualImpaired ? "Device selector / Configurator" : "D",$ButtonsX+Max($RightPaneWidth,$DeviceListWidth)+$RightPaneSpace-20,$dBSlidersY+$dBSliderY+2*($ButtonHeight+4)+21+$SpeakersHeight,20,$ButtonHeight-2)
@@ -10928,7 +11010,7 @@ Func Equalizer()
 		GUICtrlSetColor(-1,$SkinButtonTextColor)
 	EndIf
 	GUIToolTip($GUIsToolTip,$Text[194],GUICtrlGetHandle($Configurator))
-	If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)
+	If $Minimized Or $Compact Then GUICtrlSetState(-1,$GUI_HIDE)
 
 	; effects panel
 	$EffectsPanel = GUICtrlCreateButton($Text[75],$ButtonsX,$dBSlidersY+$dBSliderY+$dBSliderHeight-2*($ButtonHeight+5),$ButtonWidth,$ButtonHeight)		; button without sign
@@ -11040,7 +11122,9 @@ Func Equalizer()
 			$Configurations = GUICtrlCreateList("",0,0,$ConfigurationsWidth,$ConfigurationsListHeight,$WS_HSCROLL+$WS_VSCROLL)
 		EndIf
 	Else
-		If $ProgramMode = 0 Then
+		If $OpusAdvanced Then
+			$ConfigurationsY = $OpusFooterY
+		ElseIf $ProgramMode = 0 Then
 			If $SqueezedY Then
 				$ConfigurationsY = $dBSlidersY+$dBSliderY+$dBSliderHeight+2.5*$InputHeight
 			Else
@@ -11055,8 +11139,12 @@ Func Equalizer()
 			EndIf
 		Else
 			$ConfigurationsY = $dBSlidersY+$dBSliderY+$dBSliderHeight+1.5*$InputHeight
-			GUICtrlSetPos($AddConfigurationsButton,$ConfigurationsX,$ConfigurationsY-4)
-			CtrlLabel(201,$ConfigurationsX+24,$ConfigurationsY)
+			If $Compact Then
+				GUICtrlSetState($AddConfigurationsButton,$GUI_HIDE)
+			Else
+				GUICtrlSetPos($AddConfigurationsButton,$ConfigurationsX,$ConfigurationsY-4)
+				CtrlLabel(201,$ConfigurationsX+24,$ConfigurationsY)
+			EndIf
 		EndIf
 		$ConfigurationsY += $InputHeight									; $ConfigurationsY is also used in settings to limit maximum configurations list height
 		If $ConfigurationsMaximized Then
@@ -11072,6 +11160,26 @@ Func Equalizer()
 		GUICtrlSetBkColor(-1,$SkinListColor)
 		GUICtrlSetColor(-1,$SkinListTextColor)
 	EndIf
+	If $Compact Then
+		$MainSpeaker = GUICtrlCreateDummy()
+		$MainSpeakerMuted = GUICtrlCreateDummy()
+		$MainVolumeSlider = GUICtrlCreateDummy()
+		$MainVolumeLabel = GUICtrlCreateDummy()
+		$VolumeMutedLabel = GUICtrlCreateDummy()
+		$NotForceMuted = GUICtrlCreateDummy()
+		$ForceMuted = GUICtrlCreateDummy()
+	EndIf
+	If $OpusHeader Then
+		; The backing list preserves selection, preset metadata and automation.
+		GUICtrlSetState($Configurations,$GUI_HIDE)
+		CtrlLabel("Preset",12,8,47)
+		$OpusPresetPicker = OpusCombo(61,3,191,24)
+		_GUICtrlComboBox_SetDroppedWidth($OpusPresetPicker,300)
+		GUIToolTip($GUIsToolTip,OpusText("Selecionar preset","Select preset"),GUICtrlGetHandle($OpusPresetPicker))
+		$PresetActions = OpusButton(OpusText("Gerenciar...","Manage..."),331,3,91,22)
+		GUICtrlSetState($AddConfigurationsButton,$GUI_HIDE)
+		$ExportPeace = GUICtrlCreateDummy()
+	EndIf
 	FillConfigurationsLists($SelectedConfiguration,$ConfigurationsTopIndex)	; fill listbox controls with configuration files
 	WriteToLog("List of configurations read")
 	If $ShowPeakMeter Then
@@ -11085,17 +11193,32 @@ Func Equalizer()
 		EndIf
 		If $ProgramMode > 0 Then $PeakMeterX -= 30
 		$PeakMeterWidth = Min($WindowWidth-10-$ButtonWidth-10-$PeakMeterX-150,800)
+		If $OpusAdvanced Then
+			$PeakMeterX = 520
+			$PeakMeterY = $OpusFooterY+4
+			$PeakMeterWidth = 75
+			$DrawGraphicPeakMeter = False
+		ElseIf $Compact Then
+			$PeakMeterX = 384
+			$PeakMeterY = $CompactFooterY+5
+			$PeakMeterWidth = 82
+			$DrawGraphicPeakMeter = False
+		EndIf
 		If $NoPeakMeter Then
-			CtrlLabel(548,$PeakMeterX,$PeakMeterY-$FontSize*2)
+			If Not $OpusHeader Then CtrlLabel(548,$PeakMeterX,$PeakMeterY-$FontSize*2)
 		Else
 			If Not $Minimized Then
-				CtrlLabel(550,$PeakMeterX,$PeakMeterY-$FontSize*2)
-				If $ProgramMode = 0 Then CtrlLabel("50%",$PeakMeterX+$PeakMeterWidth/2-$FontSize,$PeakMeterY-$FontSize*2)
-				CtrlLabel("100%",$PeakMeterX+$PeakMeterWidth-$FontSize*3,$PeakMeterY-$FontSize*2)
+				If $OpusHeader Then
+					CtrlLabel(OpusText("Pico","Peak"),$OpusAdvanced ? 483 : 343,$PeakMeterY,38)
+				Else
+					CtrlLabel(550,$PeakMeterX,$PeakMeterY-$FontSize*2)
+					If $ProgramMode = 0 Then CtrlLabel("50%",$PeakMeterX+$PeakMeterWidth/2-$FontSize,$PeakMeterY-$FontSize*2)
+					CtrlLabel("100%",$PeakMeterX+$PeakMeterWidth-$FontSize*3,$PeakMeterY-$FontSize*2)
+				EndIf
 				If $DrawGraphicPeakMeter Then
 					$PeakMeter = GUICtrlCreateLabel("",$PeakMeterX,$PeakMeterY,$PeakMeterWidth,$PeakMeterHeight)
 				Else
-					$PeakMeter = GUICtrlCreateProgress($PeakMeterX,$PeakMeterY,$PeakMeterWidth,$PeakMeterHeight)
+					$PeakMeter = OpusProgress($PeakMeterX,$PeakMeterY,$PeakMeterWidth,$PeakMeterHeight)
 				EndIf
 				GUIToolTip($GUIsToolTip,$Text[551] & @CRLF & $Text[553] & @CRLF & $Text[552],GUICtrlGetHandle($PeakMeter))
 				$NoPeak = GUICtrlCreatePic("",$PeakMeterX+$PeakMeterWidth+2,$PeakMeterY,$PeakMeterHeight,$PeakMeterHeight)
@@ -11107,15 +11230,15 @@ Func Equalizer()
 			$Anticlip = GUICtrlCreateCheckbox($VisualImpaired ? $Text[560] : "",$PeakMeterX+$PeakMeterWidth+_GDIPlus_ImageGetWidth($PeakFile)+4,$PeakMeterY,$VisualImpaired ? -1 : 16,16)
 			GUIToolTip($GUIsToolTip,$Text[561] & ($ProgramMode = 0 ? @CRLF & $Text[5798] : ""),GUICtrlGetHandle($Anticlip))
 			GUICtrlSetState(-1,$Anticlipping ? $GUI_CHECKED : $GUI_UNCHECKED)
-			If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)
-			If Not $Minimized Then
-				$AnticlipLabel = CtrlLabel(560,$PeakMeterX+$PeakMeterWidth+_GDIPlus_ImageGetWidth($PeakFile)+21,$PeakMeterY+1,-1,-1,$Text[561] & ($ProgramMode = 0 ? @CRLF & $Text[5798] : ""))
+			If $Minimized Or $Compact Then GUICtrlSetState(-1,$GUI_HIDE)
+			If Not $Minimized And Not $Compact Then
+				$AnticlipLabel = CtrlLabel($OpusAdvanced ? OpusText("Evitar recorte","Prevent clipping") : 560,$PeakMeterX+$PeakMeterWidth+_GDIPlus_ImageGetWidth($PeakFile)+21,$PeakMeterY+1,-1,-1,$Text[561] & ($ProgramMode = 0 ? @CRLF & $Text[5798] : ""))
 				If $VisualImpaired Then GUICtrlSetState(-1,$GUI_HIDE)
 				If Not $NoSystemVolume Then
 					If $DrawGraphicPeakMeter Then
 						$VolumeMeter = GUICtrlCreateLabel("",$PeakMeterX,$PeakMeterY+20,$PeakMeterWidth,$PeakMeterHeight/2)
 					Else
-						$VolumeMeter = GUICtrlCreateProgress($PeakMeterX,$PeakMeterY+20,$PeakMeterWidth,$PeakMeterHeight/2)
+						$VolumeMeter = OpusProgress($PeakMeterX,$PeakMeterY+20,$PeakMeterWidth,$PeakMeterHeight/2)
 					EndIf
 					GUIToolTip($GUIsToolTip,$Text[571] & " " & DefaultDeviceName($DefaultRenderDeviceID),GUICtrlGetHandle($VolumeMeter))
 					$NotForceMuted = GUICtrlCreatePic("",$PeakMeterX+$PeakMeterWidth+2,$PeakMeterY+17,$PeakMeterHeight,$PeakMeterHeight)
@@ -11163,9 +11286,9 @@ Func Equalizer()
 			$PeakTaskBar = GUICtrlCreateCheckbox($VisualImpaired ? $Text[565] : "",$PeakMeterX+$PeakMeterWidth+_GDIPlus_ImageGetWidth($PeakFile)+4,$PeakMeterY+17,$VisualImpaired ? -1 : 16,16)
 			GUIToolTip($GUIsToolTip,$Text[566],GUICtrlGetHandle($PeakTaskBar))
 			GUICtrlSetState(-1,$PeakValueOnTaskBar ? $GUI_CHECKED : $GUI_UNCHECKED)
-			If $Minimized Or Not $TaskBarObjectCreated Then GUICtrlSetState(-1,$GUI_HIDE)
+			If $Minimized Or $OpusHeader Or Not $TaskBarObjectCreated Then GUICtrlSetState(-1,$GUI_HIDE)
 			$PeakTaskBarLabel = CtrlLabel(565,$PeakMeterX+$PeakMeterWidth+_GDIPlus_ImageGetWidth($PeakFile)+21,$PeakMeterY+18,-1,-1,566)
-			If $Minimized Or Not $TaskBarObjectCreated Or $VisualImpaired Then GUICtrlSetState(-1,$GUI_HIDE)
+			If $Minimized Or $OpusHeader Or Not $TaskBarObjectCreated Or $VisualImpaired Then GUICtrlSetState(-1,$GUI_HIDE)
 			$DeviceInstalled = DeviceInstalled($DefaultRenderDeviceID,DefaultDeviceName($DefaultRenderDeviceID))
 		EndIf
 	EndIf
@@ -11177,42 +11300,27 @@ Func Equalizer()
 		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
 		GUICtrlSetColor(-1,$SkinButtonTextColor)
 	EndIf
-	If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized
-	$HotKey = GUICtrlCreateButton($Text[230],$ConfigurationsX+$ConfigurationsWidth+$ConfigurationButtonsMargeX+1*($ButtonWidth+$ConfigurationButtonsMargeX),$ConfigurationsY,$ButtonWidth,$ButtonHeight)
-	GUIToolTip($GUIsToolTip,$Text[231],GUICtrlGetHandle($HotKey))
-	If $Skin >= 1 And Not $SkinButtons Then
-		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
-		GUICtrlSetColor(-1,$SkinButtonTextColor)
+	If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)
+	If $OpusHeader Then GUICtrlSetPos($Save,260,3,63,22)
+	$SaveDummy = GUICtrlCreateDummy()
+	$Rename = GUICtrlCreateDummy()
+	$Shortcut = GUICtrlCreateDummy()
+	$Export = GUICtrlCreateDummy()
+	If $Compact Or $Advanced Or $Minimized Then
+		$Delete = GUICtrlCreateDummy()
+	Else
+		$Delete = GUICtrlCreateButton($Text[260],$ConfigurationsX+$ConfigurationsWidth+2*$ConfigurationButtonsMargeX+$ButtonWidth,$ConfigurationsY,$ButtonWidth,$ButtonHeight)
+		GUIToolTip($GUIsToolTip,$Text[261],GUICtrlGetHandle($Delete))
+		If $Skin >= 1 And Not $SkinButtons Then
+			GUICtrlSetBkColor(-1,$SkinButtonBackColor)
+			GUICtrlSetColor(-1,$SkinButtonTextColor)
+		EndIf
 	EndIf
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
-	$Rename = GUICtrlCreateButton($Text[240],$ConfigurationsX+$ConfigurationsWidth+$ConfigurationButtonsMargeX+2*($ButtonWidth+$ConfigurationButtonsMargeX),$ConfigurationsY,$ButtonWidth,$ButtonHeight)
-	GUIToolTip($GUIsToolTip,$Text[241],GUICtrlGetHandle($Rename))
-	If $Skin >= 1 And Not $SkinButtons Then
-		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
-		GUICtrlSetColor(-1,$SkinButtonTextColor)
+	If $Advanced And Not $OpusAdvanced Then
+		$ExportPeace = GUICtrlCreateDummy()
+		$PresetActions = OpusButton(OpusText("Gerenciar...","Manage..."), _
+			$ConfigurationsX+$ConfigurationsWidth+2*$ConfigurationButtonsMargeX+$ButtonWidth,$ConfigurationsY,105,$ButtonHeight)
 	EndIf
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
-	$Delete = GUICtrlCreateButton($Text[260],$ConfigurationsX+$ConfigurationsWidth+$ConfigurationButtonsMargeX+($ProgramMode > 0 ? 1 : 3)*($ButtonWidth+$ConfigurationButtonsMargeX),$ConfigurationsY,$ButtonWidth,$ButtonHeight)
-	GUIToolTip($GUIsToolTip,$Text[261],GUICtrlGetHandle($Delete))
-	If $Skin >= 1 And Not $SkinButtons Then
-		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
-		GUICtrlSetColor(-1,$SkinButtonTextColor)
-	EndIf
-	If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized
-	$Shortcut = GUICtrlCreateButton($Text[320],$ConfigurationsX+$ConfigurationsWidth+$ConfigurationButtonsMargeX+4*($ButtonWidth+$ConfigurationButtonsMargeX),$ConfigurationsY,$ButtonWidth,$ButtonHeight)
-	GUIToolTip($GUIsToolTip,$Text[321],GUICtrlGetHandle($Shortcut))
-	If $Skin >= 1 And Not $SkinButtons Then
-		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
-		GUICtrlSetColor(-1,$SkinButtonTextColor)
-	EndIf
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
-	$Export = GUICtrlCreateButton($Text[300],$ConfigurationsX+$ConfigurationsWidth+$ConfigurationButtonsMargeX+5*($ButtonWidth+$ConfigurationButtonsMargeX),$ConfigurationsY,$ButtonWidth,$ButtonHeight)
-	If $Skin >= 1 And Not $SkinButtons Then
-		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
-		GUICtrlSetColor(-1,$SkinButtonTextColor)
-	EndIf
-	GUIToolTip($GUIsToolTip,$Text[301],GUICtrlGetHandle($Export))
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
 	; automation button
 	If Not $VisualImpaired And $Skin >= 1 And Not $SkinButtons Then
 		$AutomationButtonOff = GUICtrlCreatePic("",$ConfigurationsX+$ConfigurationsWidth+$ConfigurationButtonsMargeX+4,$ConfigurationsY+$ButtonHeight+7,_GDIPlus_ImageGetWidth($AutomationOffFile),_GDIPlus_ImageGetHeight($AutomationOffFile))
@@ -11279,20 +11387,6 @@ Func Equalizer()
 	GUIToolTip($GUIsToolTip,$Text[7952],GUICtrlGetHandle($MidiPanelConnected))
 	GUICtrlSetState(-1,$GUI_HIDE)
 
-	$DonateX = $ConfigurationsX+$ConfigurationsWidth+($ProgramMode = 0 ? $ConfigurationButtonsMargeX+$ButtonSmallWidth+40 : 10)
-	$Donate = GUICtrlCreateLabel(StringReplace($Text[530],"$1","Peace"),$DonateX,$WindowHeight-27)
-	GUICtrlSetColor(-1,$SkinLinkTextColor)
-	GUICtrlSetFont(-1,$FontSize,$FW_NORMAL,$GUI_FONTUNDER)
-	GUICtrlSetCursor(-1,0)
-	GUICtrlSetPos(-1,$DonateX,$WindowHeight-27,ControlRightPosition($GUI,$Donate)-$DonateX+5)		; underlined Korean didn't fit
-	GUIToolTip($GUIsToolTip,$Text[531],GUICtrlGetHandle($Donate))
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
-	$DonatePayPalImage = GUICtrlCreatePic("",ControlRightPosition($GUI,$Donate)+5,$WindowHeight-27,_GDIPlus_ImageGetWidth($PayPalImage),_GDIPlus_ImageGetHeight($PayPalImage))
-	_WinAPI_DeleteObject(GUICtrlSendMsg($DonatePayPalImage,$STM_SETIMAGE,$IMAGE_BITMAP,$BMPPayPal))
-	GUICtrlSetCursor(-1,0)
-	GUIToolTip($GUIsToolTip,$Text[531],GUICtrlGetHandle($DonatePayPalImage))
-	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
-
 	$SettingsDummy = GUICtrlCreateDummy()
 	$ExpertMode = GUICtrlCreateButton($Text[770],$WindowWidth-$ButtonWidth-10,$WindowHeight-4*($ButtonHeight+$ButtonMargin),$ButtonWidth,$ButtonHeight)
 	If $Skin >= 1 And Not $SkinButtons Then
@@ -11301,6 +11395,12 @@ Func Equalizer()
 	EndIf
 	GUIToolTip($GUIsToolTip,Text(771,$ProgramTitle),GUICtrlGetHandle($ExpertMode))
 	If $Minimized Or $ProgramMode = 0 Then GUICtrlSetState(-1,$GUI_HIDE)
+	If $Compact Then
+		GUICtrlSetData($ExpertMode,OpusText("Avan" & ChrW(231) & "ado","Advanced"))
+		GUICtrlSetPos($ExpertMode,$HeaderWidth-229,3,106,22)
+	ElseIf $Advanced Then
+		$SimpleMode = OpusButton(OpusText("Modo simples","Simple mode"),$OpusAdvanced ? $HeaderWidth-229 : $WindowWidth-259,3,106,22)
+	EndIf
 	$Settings = GUICtrlCreateButton($Text[800],$WindowWidth-$ButtonWidth-10,$WindowHeight-4*($ButtonHeight+$ButtonMargin),$ButtonWidth,$ButtonHeight)
 	If $Skin >= 1 And Not $SkinButtons Then
 		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
@@ -11308,13 +11408,19 @@ Func Equalizer()
 	EndIf
 	GUIToolTip($GUIsToolTip,Text(801,$ProgramTitle),GUICtrlGetHandle($Settings))
 	If $Minimized Or $ProgramMode > 0 Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized or easy mode
-	$About = GUICtrlCreateButton($Text[750],$WindowWidth-$ButtonWidth-10,$WindowHeight-3*($ButtonHeight+$ButtonMargin),$ButtonWidth,$ButtonHeight)
+	If $Advanced Then
+		$About = GUICtrlCreateDummy()
+		$Donate = GUICtrlCreateDummy()
+		$HelpMenu = OpusButton($Text[750] & "...",$WindowWidth-$ButtonWidth-10,$WindowHeight-3*($ButtonHeight+$ButtonMargin),$ButtonWidth,$ButtonHeight)
+	Else
+		$About = GUICtrlCreateButton($Text[750],$WindowWidth-$ButtonWidth-10,$WindowHeight-3*($ButtonHeight+$ButtonMargin),$ButtonWidth,$ButtonHeight)
+	EndIf
 	If $Skin >= 1 And Not $SkinButtons Then
 		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
 		GUICtrlSetColor(-1,$SkinButtonTextColor)
 	EndIf
 	GUIToolTip($GUIsToolTip,Text(701,$ProgramTitle) & @CRLF & $Text[702],GUICtrlGetHandle($About))
-	If $Minimized Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized
+	If $Minimized Or $Compact Then GUICtrlSetState(-1,$GUI_HIDE)			 ; hide at minimized
 	If Not $Minimized Then
 		$ToTray = GUICtrlCreateButton($Text[900],$WindowWidth-$ButtonWidth-10,$WindowHeight-2*($ButtonHeight+$ButtonMargin),$ButtonWidth,$ButtonHeight)
 	Else
@@ -11369,6 +11475,7 @@ Func Equalizer()
 		GUICtrlSetColor(-1,$SkinButtonTextColor)
 	EndIf
 	GUIToolTip($GUIsToolTip,Text(1001,$ShortTitle),GUICtrlGetHandle($Done))
+	If $OpusHeader Then GUICtrlSetState($Done,$GUI_HIDE)
 	If Not $VisualImpaired And $Skin >= 1 And Not $SkinButtons Then
 		$LargeList = GUICtrlCreatePic("",$ConfigurationsX+$ConfigurationsWidth+$ConfigurationButtonsMargeX+2,$ConfigurationsY+$ConfigurationsListHeight-40,_GDIPlus_ImageGetWidth(($ConfigurationsMaximized ? $ShortListFile : $LargeListFile)),_GDIPlus_ImageGetHeight(($ConfigurationsMaximized ? $ShortListFile : $LargeListFile)))
 		_WinAPI_DeleteObject(GUICtrlSendMsg($LargeList,$STM_SETIMAGE,$IMAGE_BITMAP,_GDIPlus_BitmapCreateHBITMAPFromBitmap(_GDIPlus_BitmapCreateApplyEffect(($ConfigurationsMaximized ? $ShortListFile : $LargeListFile),$hSkinTextEffect))))
@@ -11408,11 +11515,58 @@ Func Equalizer()
 		EndIf
 		GUIToolTip($GUIsToolTip,$Text[602] & " " & $ShortTitle,GUICtrlGetHandle($Minimize))
 	EndIf
+	If $OpusAdvanced Then
+		$OpusBandTitle = CtrlLabel("",12,$BandEditorY+4,69)
+		CtrlLabel(OpusText("Frequ" & ChrW(234) & "ncia (Hz)","Frequency (Hz)"),80,$BandEditorY+4,98)
+		CtrlLabel("Q",260,$BandEditorY+4,17)
+		CtrlLabel(OpusText("Filtro","Filter"),357,$BandEditorY+4,39)
+		$OpusBandFilter = OpusButton("",397,$BandEditorY,150,22)
+		CtrlLabel(OpusText("Atraso (ms)","Delay (ms)"),571,$BandEditorY+4,68)
+		OpusInsetInput($Delay,642,$BandEditorY,76,22)
+		GUICtrlSetState($DelayUpDown,$GUI_HIDE)				; native spinner clashes with the flat skin; arrow keys and typing still edit the delay
+		If $Skin >= 1 Then
+			Local $Divider = GUICtrlCreateLabel("",12,$OpusFooterY-10,$WindowWidth-24,1)
+			GUICtrlSetBkColor($Divider,$SkinBoxColor)
+		EndIf
+
+		CtrlLabel(OpusText("Canal","Channel"),263,$OpusFooterY+4,42)
+		$OpusChannelPicker = OpusCombo(307,$OpusFooterY,128,24)
+		OpusFillChannels()
+		$ChannelsMenu = OpusButton("...",441,$OpusFooterY,28,22)
+		GUIToolTip($GUIsToolTip,OpusText("Op" & ChrW(231) & ChrW(245) & "es de canal","Channel options"),GUICtrlGetHandle($ChannelsMenu))
+		$ChannelsToggle = GUICtrlCreateDummy()
+		GUICtrlSetPos($TargetSpeakers,307,$WindowHeight,Min(278,$WindowWidth-320),110)
+		GUICtrlSetState($TargetSpeakers,$GUI_HIDE)
+
+		GUICtrlSetPos($Flatten,12,$OpusFooterY+28,101,22)
+		GUICtrlSetPos($BandSets,121,$OpusFooterY+28,145,22)
+		GUICtrlSetData($BandSets,OpusText("Ferramentas de bandas...","Band tools..."))
+		$ToolsMenu = OpusButton(OpusText("Ferramentas...","Tools..."),274,$OpusFooterY+28,104,22)
+		$OpusSettingsMenu = OpusButton($Text[800] & "...",386,$OpusFooterY+28,125,22)
+		If $MainVolumeSlider Then
+			GUICtrlSetPos($MainSpeaker,522,$OpusFooterY+29)
+			GUICtrlSetPos($MainSpeakerMuted,522,$OpusFooterY+29)
+			GUICtrlSetPos($MainVolumeSlider,545,$OpusFooterY+24,104,28)
+			GUICtrlSetPos($MainVolumeLabel,654,$OpusFooterY+32,40)
+			GUICtrlSetState($MainVolumeSlider,$GUI_NOFOCUS)
+		EndIf
+
+		Local $SecondaryControls[] = [$SlidersUp,$SlidersDown,$SlidersLeft,$SlidersRight,$Expand,$Compress, _
+			$SpeakerToggle,$SpeakerChange,$SpeakerAdd,$SpeakerRemove,$SpeakerCopy,$SpeakerPaste,$Configurator, _
+			$EffectsPanel,$EffectsPanelOn,$Commands,$CommandsOn,$GraphButton,$ShowTest,$DelayButton, _
+			$IncreaseSliders,$DecreaseSliders,$SliderLeft,$SliderRight,$dBValue,$Quality,$GraphicEQButtonOff,$GraphicEQButtonOn, _
+			$ImportButton,$AutoEQButton,$PreAmpShowButton,$PreAmpHideButton, _
+			$AutomationButtonOff,$AutomationButtonOn,$AutomationButtonWorking,$MidiPanelOff,$MidiPanelOn,$MidiPanelConnected, _
+			$Settings,$HelpMenu,$ToTray,$LargeList,$Minimize,$VolumeMeter,$VolumeMutedLabel,$NotForceMuted,$ForceMuted]
+		OpusHideControls($SecondaryControls)
+	EndIf
 	WriteToLog("Main window built")
 
 	If Not $VisualImpaired And $Skin >= 1 And Not $SkinButtons Then GUIRegisterMsg($WM_DRAWITEM,"WM_DRAWITEM")
+	If $Skin = $OpusGlassSkin And Not $VisualImpaired And Not $SkinButtons Then GUIRegisterMsg($WM_NOTIFY,"OpusNotify")	; flat volume slider
 	$GUIBackColor = -1							; initialize to get color before filling sliders
 	FillControls($CurrentSpeaker)				; fill all controls with correct equalizer configuration
+	If $OpusAdvanced Then OpusSelectBand(0)
 	If Not $Minimized Then SetTips(False,True)			; set tips of controls
 	$ShowGUI = True
 	If $WindowPositionsReset Then
@@ -11462,6 +11616,10 @@ Func Equalizer()
 			$SliderThumb = $SliderThumbs[$SliderThumbNo][1]
 			$ThumbWidth = Round($SliderThumbs[$SliderThumbNo][3]*$ThumbSize/100)
 			$ThumbHeight = Round($SliderThumbs[$SliderThumbNo][4]*$ThumbSize/100)+$ThumbOffset
+		EndIf
+		If $OpusGlassPanel[3] Then
+			$ThumbWidth = 14
+			$ThumbHeight = 14
 		EndIf
 		If Not $Minimized Then
 			For $dBSlider = 0 To $dBSlidersMax-1			; add frequencies input controls, gain sliders and input controls, filter qualities input controls
@@ -12209,6 +12367,104 @@ Func Equalizer()
 			EndIf
 		EndIf
 		$aMsg = GUIGetMsg(1)
+		If $aMsg[1] = $GUI Then
+			Switch $aMsg[0]
+				Case $OpusPresetPicker
+					$PresetIndex = _GUICtrlComboBox_GetCurSel($OpusPresetPicker)-1
+					If $PresetIndex >= 0 Then
+						_GUICtrlListBox_SetCurSel($Configurations,$PresetIndex)
+						$aMsg[0] = $Configurations
+					Else
+						OpusSelectPreset($SelectedConfiguration)
+					EndIf
+				Case $PresetActions
+					If $OpusHeader Then
+						Local $HasSavedPreset = _GUICtrlComboBox_GetCurSel($OpusPresetPicker) > 0
+						Local $RenamePreset = $HasSavedPreset ? $Rename : 0,$DeletePreset = $HasSavedPreset ? $Delete : 0
+						Local $ExtraPresetAction = $OpusAdvanced ? ($HasSavedPreset ? $HotKey : 0) : $Settings
+						Local $ExtraPresetCaption = $OpusAdvanced ? OpusText("Atalho de teclado...","Keyboard shortcut...") : $Text[800]
+						Local $PresetMenu[6][2] = [[$ImportButton,OpusText("Importar...","Import...")], _
+							[$ExportPeace,OpusText("Exportar .peace...","Export .peace...")], _
+							[$RenamePreset,$Text[240]],[$DeletePreset,$Text[260]], _
+							[$AddConfigurationsButton,OpusText("Presets de f" & ChrW(225) & "brica","Factory presets")], _
+							[$ExtraPresetAction,$ExtraPresetCaption]]
+						$aMsg[0] = OpusPopup($PresetActions,$PresetMenu)
+					Else
+						Local $AdvancedActions[6][2] = [[$Rename,$Text[240]],[$HotKey,$Text[230]],[$Shortcut,$Text[320]], _
+							[$ExportPeace,OpusText("Exportar .peace...","Export .peace...")],[$Export,OpusText("Exportar para Audacity...","Export to Audacity...")],[$Delete,$Text[260]]]
+						$aMsg[0] = OpusPopup($PresetActions,$AdvancedActions)
+					EndIf
+				Case $BandSets
+					Local $Sets[4][2] = [[$FrequenciesSet1,OpusText("13 bandas (10 Hz a 20 kHz)","13 bands (10 Hz to 20 kHz)")], _
+						[$FrequenciesSet2,OpusText("11 bandas (16 Hz a 16 kHz)","11 bands (16 Hz to 16 kHz)")], _
+						[$FrequenciesSet3,OpusText("11 bandas (20 Hz a 20 kHz)","11 bands (20 Hz to 20 kHz)")], _
+						[$FrequenciesSet4,OpusText("28 bandas (ter" & ChrW(231) & "os de oitava)","28 bands (third-octave)")]]
+					If $OpusAdvanced Then
+						Local $BandTools[11][2] = [[$FrequenciesSet1,$Sets[0][1]],[$FrequenciesSet2,$Sets[1][1]],[$FrequenciesSet3,$Sets[2][1]],[$FrequenciesSet4,$Sets[3][1]], _
+							[$dBSlidersMax < $SlidersMaxNumber ? $IncreaseSliders : 0,OpusText("Adicionar banda","Add band")], _
+							[$dBSlidersMax > $SlidersMinNumber ? $DecreaseSliders : 0,OpusText("Remover banda","Remove band")], _
+							[$SlidersUp,OpusText("Aumentar todos os ganhos","Raise all gains")], _
+							[$SlidersDown,OpusText("Diminuir todos os ganhos","Lower all gains")], _
+																												[$dBValue,OpusText("Definir ganho de todas as bandas...","Set all band gains...")], _
+							[Not $Equalizer[$CurrentSpeaker][0][4] ? $Quality : 0,OpusText("Definir Q de todas as bandas...","Set Q for all bands...")], _
+							[$Equalizer[$CurrentSpeaker][0][4] ? $GraphicEQButtonOn : $GraphicEQButtonOff,OpusText("Alternar equalizador gr" & ChrW(225) & "fico (GEQ)","Toggle graphic EQ (GEQ)")]]
+						$aMsg[0] = OpusPopup($BandSets,$BandTools)
+						If $aMsg[0] = $dBValue Or $aMsg[0] = $Quality Then
+							Local $NewBandValue = InputBox($ShortTitle,$aMsg[0] = $dBValue ? OpusText("Ganho de todas as bandas (dB)","Gain for all bands (dB)") : _
+								OpusText("Q de todas as bandas","Q for all bands"),$aMsg[0] = $dBValue ? "0" : "1.41","",-1,-1,Default,Default,0,$GUI)
+							$NewBandValue = StringReplace(StringStripWS($NewBandValue,$STR_STRIPLEADING+$STR_STRIPTRAILING),",",".")
+							If StringRegExp($NewBandValue,"^-?(?:\d+(?:\.\d*)?|\.\d+)$") Then
+								GUICtrlSetData($aMsg[0],$NewBandValue)
+							Else
+								$aMsg[0] = 0
+							EndIf
+						EndIf
+					Else
+						$aMsg[0] = OpusPopup($BandSets,$Sets)
+					EndIf
+				Case $ToolsMenu
+					Local $Tools[5][2] = [[$GraphButton,OpusText("Curva de resposta","Frequency response")],[$EffectsPanel,$Text[75]], _
+						[$AutoEQButton,"AutoEQ..."],[$ShowTest,$Text[6500]],[$Configurator,OpusText("Configurar dispositivos...","Configure devices...")]]
+					$aMsg[0] = OpusPopup($ToolsMenu,$Tools)
+				Case $OpusSettingsMenu
+					Local $SettingsActions[3][2] = [[$Settings,$Text[800] & "..."], _
+						[$TrayActive ? $ToTray : 0,OpusText("Recolher para a bandeja","Hide to tray")],[$About,$Text[750]]]
+					$aMsg[0] = OpusPopup($OpusSettingsMenu,$SettingsActions)
+				Case $OpusChannelPicker
+					$ChannelIndex = _GUICtrlComboBox_GetCurSel($OpusChannelPicker)
+					If $ChannelIndex >= 0 Then SetSpeaker($ChannelIndex)
+				Case $ChannelsMenu
+					Local $ChannelsCaption = $ChannelsOpen ? OpusText("Recolher lista de canais","Collapse channel list") : _
+						OpusText("Selecionar v" & ChrW(225) & "rios canais","Select multiple channels")
+					Local $SpeakerTools[7][2] = [[$ChannelsToggle,$ChannelsCaption], _
+						[$SpeakerToggle,OpusText("Alternar processamento do canal","Toggle channel processing")],[$SpeakerChange,OpusText("Editar canal...","Edit channel...")], _
+						[$SpeakerAdd,OpusText("Adicionar canal...","Add channel...")],[$SpeakerRemove,OpusText("Remover canal...","Remove channel...")], _
+						[$SpeakerCopy,OpusText("Copiar ajustes do canal","Copy channel settings")],[$CopySpeaker ? $SpeakerPaste : 0,OpusText("Colar ajustes do canal","Paste channel settings")]]
+					$aMsg[0] = OpusPopup($ChannelsMenu,$SpeakerTools)
+					If $aMsg[0] = $ChannelsToggle Then
+						$ChannelsOpen = Not $ChannelsOpen
+						WinMove($GUI,"",WindowGetX($GUI),WindowGetY($GUI),WindowWidth($GUI),$WindowHeight+WindowBordersHeight()+($ChannelsOpen ? 123 : 0))
+						GUICtrlSetState($TargetSpeakers,$ChannelsOpen ? $GUI_SHOW : $GUI_HIDE)
+						If $ChannelsOpen Then
+							WindowNotOnMonitor($GUI)
+							GUICtrlSetState($TargetSpeakers,$GUI_FOCUS)
+						EndIf
+					EndIf
+				Case $OpusBandFilter
+					$aMsg[0] = $Filters[$OpusBand]
+				Case $HelpMenu
+					Local $HelpActions[2][2] = [[$About,$Text[750]],[$Donate,OpusText("Apoiar o Peace","Support Peace")]]
+					$aMsg[0] = OpusPopup($HelpMenu,$HelpActions)
+				Case Else
+					If $OpusAdvanced And $aMsg[0] > 0 Then
+						For $Band = 0 To UBound($OpusBandLabels)-1
+							If $aMsg[0] <> $OpusBandLabels[$Band] Then ContinueLoop
+							SetMoveSlider($Band)
+							ExitLoop
+						Next
+					EndIf
+			EndSwitch
+		EndIf
 		If $ShowBalanceWindow And $BalanceBarTimerSet And _Timer_Diff($BalanceBarTimer) > $ShowBalanceTime*1000 Then
 			$BalanceBarTimerSet = False
 			GUISetState(@SW_HIDE,$GUIBalance)
@@ -12513,7 +12769,10 @@ Func Equalizer()
 						EndIf
 						If $ShowGUI And $TaskBarObjectCreated And $PeakValueOnTaskBar Then $oTaskBar.SetProgressState($GUI,2)
 					EndIf
-					If Not $NoSystemVolume And IsObj($oAudioEndpointVolume) Then
+					If $Compact And Not $NoSystemVolume And IsObj($oAudioEndpointVolume) Then
+						If $oAudioEndpointVolume.GetMasterVolumeLevelScalar($VolumeValue) = $S_OK Then $MainVolume = Round($VolumeValue*100)
+						$oAudioEndpointVolume.GetMute($VolumeMuted)
+					ElseIf Not $NoSystemVolume And IsObj($oAudioEndpointVolume) Then
 						If $oAudioEndpointVolume.GetMasterVolumeLevelScalar($VolumeValue) = $S_OK Then
 							$VolumeValue = Round($VolumeValue*100)
 							If $DrawGraphicPeakMeter Then
@@ -13777,7 +14036,7 @@ Func Equalizer()
 				If Not $DrawSlider And Not $GraphShow Then ToolTip("")	; only remove tooltip if it wasn't -> don't want to remove a set one like pre amp thumb
 			EndIf
 		EndIf
-		If $ShowPeakMeter And Not $Minimized And Not $NoPeakMeter And Not $NoSystemVolume And IsObj($oAudioEndpointVolume) Then
+		If Not $Compact And $ShowPeakMeter And Not $Minimized And Not $NoPeakMeter And Not $NoSystemVolume And IsObj($oAudioEndpointVolume) Then
 			If Not MousewheelIdle() And MousewheelGUI() = $GUI And $aCursorInfoMain[0] >= $PeakMeterX-10 And $aCursorInfoMain[0] <= $PeakMeterX+10+$PeakMeterWidth And $aCursorInfoMain[1] >= $PeakMeterY+25 And $aCursorInfoMain[1] <= $PeakMeterY+55 Then
 				If MouseWheelUp() Then
 					$MainVolume = Min($MainVolume+2,100)
@@ -13799,7 +14058,7 @@ Func Equalizer()
 			EndIf
 			If $aMsg[1] = $GUI And $aMsg[0] = $GUI_EVENT_PRIMARYDOWN And $aCursorInfoMain[4] = $MainVolumeSlider Then GUICtrlSetState($GUIIcon,$GUI_FOCUS)	; no focus on main volume slider because of mouse wheel
 		EndIf
-		If $ShowPeakMeter And Not $Minimized And Not $NoPeakMeter And Not $NoSystemVolume And $aMsg[1] = $GUI And ($aMsg[0] = $GUI_EVENT_PRIMARYDOWN Or $aMsg[0] = $GUI_EVENT_SECONDARYDOWN) And ($aCursorInfoMain[4] = $PeakMeter Or $aCursorInfoMain[4] = $VolumeMeter) Then
+		If Not $Compact And $ShowPeakMeter And Not $Minimized And Not $NoPeakMeter And Not $NoSystemVolume And $aMsg[1] = $GUI And ($aMsg[0] = $GUI_EVENT_PRIMARYDOWN Or $aMsg[0] = $GUI_EVENT_SECONDARYDOWN) And ($aCursorInfoMain[4] = $PeakMeter Or $aCursorInfoMain[4] = $VolumeMeter) Then
 			If $aCursorInfoMain[2] = 1 Then
 				If $GUIPeakMeters = -1 Then CreatePeakMeters()
 				GUISetState(@SW_SHOW,$GUIPeakMeters)
@@ -14400,6 +14659,7 @@ Func Equalizer()
 					ExitLoop											; exit to load gui again and redraw graph
 				Else
 					_GUICtrlListBox_SetCurSel($Configurations,$PreviousConfigNo)	; cancel so go back to selecting previous configuration
+					If $OpusPresetPicker Then OpusSelectPreset($SelectedConfiguration)
 				EndIf
 			EndIf
 		ELseIf Not MousewheelIdle() And MousewheelGUI() = $GUI Then
@@ -14711,7 +14971,13 @@ Func Equalizer()
 								$FilterSlider = $dBSlider
 								$GUIFiltersY = WindowGetY($GUI)+_WinAPI_GetSystemMetrics(4)+2+$dBSlidersY+$dBSliderY+$dBSliderHeight+3*$InputHeight
 								If $GUIFiltersY+WindowHeight($GUIFilters) > @DesktopHeight Then $GUIFiltersY = @DesktopHeight-WindowHeight($GUIFilters)
-								WinMove($GUIFilters,"",WindowGetX($GUI)+WindowBorderWidth($GUI)+$dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX),$GUIFiltersY)
+								Local $FilterPopupX = WindowGetX($GUI)+WindowBorderWidth($GUI)+$dBSlidersX+$dBSlider*($dBSliderWidth+$dBSliderStepX)
+								If $OpusAdvanced Then
+									Local $Anchor = _WinAPI_GetWindowRect(GUICtrlGetHandle($OpusBandFilter))
+									$FilterPopupX = DllStructGetData($Anchor,"Left")
+									$GUIFiltersY = Min(DllStructGetData($Anchor,"Bottom"),@DesktopHeight-WindowHeight($GUIFilters))
+								EndIf
+								WinMove($GUIFilters,"",$FilterPopupX,$GUIFiltersY)
 								GUISetState(@SW_SHOW,$GUIFilters)
 								$GUIFiltersShow = True
 								If $Equalizer[$CurrentSpeaker][5][$dBSlider] = 1 Then
@@ -17325,6 +17591,8 @@ Func Equalizer()
 							TraySetState($TrayActive = 0 ? $TRAY_ICONSTATE_HIDE : $TRAY_ICONSTATE_SHOW)	; disable or enable use of tray by user setting
 						Case $Shortcut
 							ShortcutConfiguration()
+						Case $ExportPeace
+							OpusExportPreset()
 						Case $Export										; export configuration to an Audacity Equalizer curve txt or xml file
 							Export()
 						Case $AutomationButtonOff,$AutomationButtonOn,$AutomationButtonWorking
@@ -17358,12 +17626,16 @@ Func Equalizer()
 							GUICtrlSetState($PeakTaskBar,GUICtrlRead($PeakTaskBar) = $GUI_CHECKED ? $GUI_UNCHECKED : $GUI_CHECKED)
 							$PeakValueOnTaskBar = Not $PeakValueOnTaskBar
 							WritePeakValueOnTaskBar()
-						Case $Donate,$DonatePayPalImage
+						Case $Donate
 							Donate(0)
 						Case $SettingsDummy
 							GUICtrlSetState($Settings,$GUI_FOCUS)
 						Case $Settings										; go to settings window
 							$MainLoop = 2
+							ExitLoop
+						Case $SimpleMode
+							$ProgramMode = 1
+							WriteProgramMode()
 							ExitLoop
 						Case $ExpertMode
 							$ProgramMode = 0
@@ -17667,8 +17939,13 @@ Func Equalizer()
 	$ProgramFlow = $MainLoop = 2 ? 2 : 0							; communicate to windows messages system that settings is started or otherwise
 	StopEditor()			; close Configuration Editor if started
 	If $MidiOn Then ShutDownMidi()
+	If $OpusGlassPanel[3] Then
+		GUIRegisterMsg($WM_ERASEBKGND,"")
+		$OpusGlassPanel[3] = 0
+	EndIf
 	GUIRegisterMsg($WM_QUERYENDSESSION,"")
 	If Not $VisualImpaired And $Skin >= 1 And Not $SkinButtons Then GUIRegisterMsg($WM_DRAWITEM,"")
+	GUIRegisterMsg($WM_NOTIFY,"")
 	If $Skin >= 1 Then
 		GUIRegisterMsg($WM_CTLCOLORLISTBOX,"")
 		_WinAPI_DeleteObject($ListBoxBrush)
@@ -17756,8 +18033,10 @@ Func Equalizer()
 			_GDIPlus_ImageDispose($SliderGraphicBack)
 			_GDIPlus_ImageDispose($PreAmpGraphicBack)
 		EndIf
-		_GDIPlus_GraphicsDispose($GraphSliderBufferBack)
-		_GDIPlus_BitmapDispose($GraphSliderBitmapBack)
+		If $GraphSliderBackCreated Then
+			_GDIPlus_GraphicsDispose($GraphSliderBufferBack)
+			_GDIPlus_BitmapDispose($GraphSliderBitmapBack)
+		EndIf
 	EndIf
 	If Not $VisualImpaired And $Skin >= 1 And Not $SkinButtons Then
 		_GDIPlus_BitmapDispose($FilterBitmap)
@@ -17767,6 +18046,12 @@ Func Equalizer()
 	EndIf
 	_GDIPlus_GraphicsDispose($Graphics)
 	If $GUIFilters = -1 Then _GDIPlus_GraphicsDispose($GraphicsFilterTypes)
+	$OpusPresetPicker = 0
+	$OpusChannelPicker = 0
+	$OpusBand = -1
+	$OpusBandTitle = 0
+	$OpusBandFilter = 0
+	ReDim $OpusBandLabels[0]
 	GUIDelete($GUI)
 	$MainProgramErrorLabel = 0
 	$MainProgramLabel = 0
@@ -17778,6 +18063,10 @@ EndFunc
 Func WM_DRAWITEM($hWnd,$iMsg,$wParam,$lParam)
 	Local $tDrawItem = DllStructCreate($tagDRAWITEMSTRUCT,$lParam)
 
+	If $hWnd = $GUI And DllStructGetData($tDrawItem,1) = 1 And UBound($OpusMenuItems) Then
+		Return OpusDrawMenuItem($tDrawItem)
+	EndIf
+	If $hWnd = $GUI And DllStructGetData($tDrawItem,1) = 3 Then Return OpusDrawComboItem($tDrawItem)	; ODT_COMBOBOX
 	If DllStructGetData($tDrawItem,1) <> 4 Then	Return $GUI_RUNDEFMSG	; no ODT_BUTTON -> no draw button
 	For $dBSlider = 0 To $dBSlidersMax-1
 		If $Filters[$dBSlider] = DllStructGetData($tDrawItem,2) Then
@@ -17791,19 +18080,55 @@ Func WM_DRAWITEM($hWnd,$iMsg,$wParam,$lParam)
 			Return 1
 		EndIf
 	Next
+	If $Skin = $OpusGlassSkin Then Return OpusDrawButton($tDrawItem)	; flat buttons without AutoIt's fixed frame
 	Return $GUI_RUNDEFMSG	; not a filter (type) button -> run AutoIt message handler
 EndFunc
 
+Func OpusDrawButton(ByRef $Item)
+	Local $ControlID = DllStructGetData($Item,2),$Handle = DllStructGetData($Item,6),$DC = DllStructGetData($Item,7),$State = DllStructGetData($Item,5)
+	If _SendMessage($Handle,$BM_GETIMAGE,$IMAGE_BITMAP) <> 0 Then Return $GUI_RUNDEFMSG	; bitmap buttons keep default drawing
+	Local $Rect = DllStructCreate($tagRECT)
+	For $Edge = 1 To 4
+		DllStructSetData($Rect,$Edge,DllStructGetData($Item,8,$Edge))
+	Next
+	Local $Active = $ControlID = $GraphicEQButtonOn Or $ControlID = $EffectsPanelOn Or $ControlID = $CommandsOn Or $ControlID = $EffectsSurroundButtonOn Or _
+		$ControlID = $EffectsMidsideButtonOn Or $ControlID = $EffectsUpmixButtonOn
+	Local $Hot = $ControlID = $HoverControl Or BitAND($State,1) <> 0		; hover or ODS_SELECTED (pressed)
+	Local $Color = $Active ? ($Hot ? $SkinButtonBackHoverBrightenColor : $SkinButtonBackBrightenColor) : ($Hot ? $SkinButtonBackHoverColor : $SkinButtonBackColor)
+	Local $Brush = _WinAPI_CreateSolidBrush(ColorRGBtoBGR($Color))
+	_WinAPI_FillRect($DC,$Rect,$Brush)
+	_WinAPI_DeleteObject($Brush)
+	Local $Font = _WinAPI_SelectObject($DC,_SendMessage($Handle,$WM_GETFONT))
+	Local $TextColor = _WinAPI_SetTextColor($DC,ColorRGBtoBGR(BitAND($State,4) ? $SkinDisabledTextColor : $SkinButtonTextColor))	; ODS_DISABLED
+	Local $BackgroundMode = _WinAPI_SetBkMode($DC,$TRANSPARENT)
+	_WinAPI_DrawText($DC,_WinAPI_GetWindowText($Handle),$Rect,BitOR($DT_CENTER,$DT_SINGLELINE,$DT_VCENTER,$DT_NOPREFIX))
+	_WinAPI_SetBkMode($DC,$BackgroundMode)
+	_WinAPI_SetTextColor($DC,$TextColor)
+	_WinAPI_SelectObject($DC,$Font)
+	Return 1
+EndFunc
+
 Func FilterButton($dBSlider)
+	If $OpusBandTitle Then Return
 	Local $CursorInfo = GUIGetCursorInfo($GUI)
 	_GDIPlus_GraphicsDrawImage($Graphics,$CursorInfo[4] = $Filters[$dBSlider] ? $FilterHoverBitmap : $FilterBitmap,$FiltersPositions[$dBSlider][0],$FiltersPositions[$dBSlider][1])
-	If Not $Equalizer[$CurrentSpeaker][0][4] Then _GDIPlus_GraphicsDrawImage($Graphics,$FiltersPositions[$dBSlider][4],$FiltersPositions[$dBSlider][2],$FiltersPositions[$dBSlider][3])
+	If Not $Equalizer[$CurrentSpeaker][0][4] Then DrawFilterIcon($Graphics,$FiltersPositions[$dBSlider][4],$FiltersPositions[$dBSlider][2],$FiltersPositions[$dBSlider][3])
 EndFunc
 
 Func TypeButton($FilterNo)
 	Local $CursorInfo = GUIGetCursorInfo($GUIFilters)
 	_GDIPlus_GraphicsDrawImage($GraphicsFilterTypes,$CursorInfo[4] = $FilterImages[$FilterNo][1] ? $TypeHoverBitmap : $TypeBitmap,0,$FilterImages[$FilterNo][4])
-	_GDIPlus_GraphicsDrawImage($GraphicsFilterTypes,$FilterImages[$FilterNo][0],$FilterImages[$FilterNo][5],$FilterImages[$FilterNo][6])
+	DrawFilterIcon($GraphicsFilterTypes,$FilterImages[$FilterNo][0],$FilterImages[$FilterNo][5],$FilterImages[$FilterNo][6])
+EndFunc
+
+Func DrawFilterIcon($Graphics,$Icon,$X,$Y)
+	If $Skin <> $OpusGlassSkin Then
+		_GDIPlus_GraphicsDrawImage($Graphics,$Icon,$X,$Y)
+		Return
+	EndIf
+	Local $Tinted = _GDIPlus_BitmapCreateApplyEffect($Icon,$hSkinTextEffect)
+	_GDIPlus_GraphicsDrawImage($Graphics,$Tinted,$X,$Y)
+	_GDIPlus_BitmapDispose($Tinted)
 EndFunc
 
 Func Rectangle($GraphicsButton,$Width,$Height,$Hover = False)
@@ -18916,7 +19241,7 @@ EndFunc
 Func SkinColorTitles()				; get titles of color schemes
 	Local $Titles = ""
 	For $Title = 0 To UBound($SkinsData)+1	; 2 more than array length
-		$Titles &= $Text[1615+$Title] & "|"
+		$Titles &= ($Title = $OpusGlassSkin ? OpusText("Opus - Vidro escuro","Opus - Dark glass") : $Text[1615+$Title]) & "|"
 	Next
 	Return StringLeft($Titles,StringLen($Titles)-1)
 EndFunc
@@ -22710,6 +23035,7 @@ Func SetTips($PreAmpOnly = False,$Initialize = False)												; set tips and 
 		EndIf
 	EndIf
 	If $PreAmpOnly Then Return
+	If $OpusBandTitle Then OpusRefreshBandLabels()
 	If Not $Minimized Then
 		For $dBSlider = 0 To $dBSlidersMax-1
 			$SliderTip = StringEmpty($Sliders[$dBSlider][0]) ? "" : @CRLF & $Sliders[$dBSlider][0]
@@ -23079,6 +23405,7 @@ Func SetSpeaker($Speaker = -1)
 		_GUICtrlListBox_SelItemRange($TargetSpeakers,0,_GUICtrlListBox_GetCount($TargetSpeakers)-1,False)	; reset
 		_GUICtrlListBox_SelItemRange($TargetSpeakers,$CurrentSpeaker,$CurrentSpeaker)
 	EndIf
+	If $OpusChannelPicker Then _GUICtrlComboBox_SetCurSel($OpusChannelPicker,$CurrentSpeaker)
 	If Not $Minimized And Not $RestartGUI Then
 		FillControls($CurrentSpeaker)
 		SetEqualizerTitle()
@@ -23312,6 +23639,7 @@ Func CreateSpeakerList($ControlID,$SelectSpeaker)						; list of speakers
 	Next
 	_GUICtrlListBox_EndUpdate($ControlID)
 	_GUICtrlListBox_SelItemRange($ControlID,$SelectSpeaker,$SelectSpeaker)
+	If $OpusChannelPicker And $ControlID = $TargetSpeakers Then OpusFillChannels()
 EndFunc
 
 Func ShowFilter($ControlID,$ShowSpeaker)							; show if current target speaker has a filter
@@ -24116,6 +24444,10 @@ Func DefaultRenderAudioDevice()								; default render multimedia device
 				EndIf
 				$PeakMetersResizing = True
 			EndIf
+			If $OpusPreview Then
+				$NoSystemVolume = True
+				Return True
+			EndIf
 			$oDefaultDevice.Activate($sIID_IAudioEndpointVolume,$CLSCTX_INPROC_SERVER,Null,$pEndpointVolume)
 			If Not $pEndpointVolume Then
 				$NoSystemVolume = True
@@ -24185,6 +24517,7 @@ EndFunc
 
 Func SecondaryDevice()
 	$SecondaryEndpointVolume = False
+	If $OpusPreview Then Return False
 	If $MMEnumerator <> 0 Then Return False
 
 	Local $DeviceNo,$pDevice,$oDevice,$pEndpointVolume
@@ -24219,6 +24552,7 @@ EndFunc
 
 Func IncludeDevice()
 	$IncludeEndpointVolume = False
+	If $OpusPreview Then Return False
 	If $MMEnumerator <> 0 Or $ForceMuteIncludeDevice = "" Then Return False
 
 	Local $DeviceNo = -1,$pDevice,$oDevice,$pEndpointVolume
@@ -27281,7 +27615,7 @@ Func AutoEQInformation()
 				ExitLoop
 		EndSwitch
 	WEnd
-	GUIRegisterMsg($WM_NOTIFY,"")
+	GUIRegisterMsg($WM_NOTIFY,$Skin = $OpusGlassSkin And Not $VisualImpaired And Not $SkinButtons ? "OpusNotify" : "")
 	_GUICtrlRichEdit_Destroy($AutoEQInfo)
 	GUIDelete($GUIInfo)
 EndFunc
@@ -28028,6 +28362,429 @@ Func FillConfigurationsLists($Selection,$TopIndex = -1)				; fill all configurat
 	FillConfigurationsList($ConfigurationFiles,$ConfigurationCount,$ConfigurationsForProcess,$Selection,$TopIndex,False,False)
 	FillConfigurationsList($ConfigurationFiles,$ConfigurationCount,$ConfigurationsForDevice,$Selection,$TopIndex,False,False)
 	FillConfigurationsList($ConfigurationFiles,$ConfigurationCount,$Configurations,$Selection,$TopIndex,True)
+	If $OpusPresetPicker Then
+		_GUICtrlComboBox_BeginUpdate($OpusPresetPicker)
+		_GUICtrlComboBox_ResetContent($OpusPresetPicker)
+		_GUICtrlComboBox_AddString($OpusPresetPicker,OpusText("Ajuste atual","Current settings"))
+		For $Index = 0 To _GUICtrlListBox_GetCount($Configurations)-1
+			_GUICtrlComboBox_AddString($OpusPresetPicker,_GUICtrlListBox_GetText($Configurations,$Index))
+		Next
+		OpusSelectPreset($Selection)
+		_GUICtrlComboBox_EndUpdate($OpusPresetPicker)
+	EndIf
+EndFunc
+
+Func OpusText($Portuguese,$English)
+	Return $Language = "Portuguese" ? $Portuguese : $English
+EndFunc
+
+Func OpusPreviewStatus()
+	Return OpusText("Pr" & ChrW(233) & "via local. Os ajustes n" & ChrW(227) & "o alteram o " & ChrW(225) & "udio do Windows.", _
+		"Local preview. Changes do not affect Windows audio.")
+EndFunc
+
+Func OpusSelectPreset($Selection)
+	Local $Name = StringReplace($Selection,"*","")
+	If $Name <> "" Then
+		For $Index = 0 To _GUICtrlListBox_GetCount($Configurations)-1
+			If ConfigurationStripName(_GUICtrlListBox_GetText($Configurations,$Index)) = $Name Then
+				_GUICtrlComboBox_SetCurSel($OpusPresetPicker,$Index+1)
+				Return
+			EndIf
+		Next
+	EndIf
+	_GUICtrlComboBox_SetCurSel($OpusPresetPicker,0)
+EndFunc
+
+Func OpusExportPreset()
+	Local $Name = StringReplace($SelectedConfiguration,"*","")
+	If $Name = "" Then $Name = "Equalizer Opus"
+	Local $File = FileSaveDialog(OpusText("Exportar preset","Export preset"),@MyDocumentsDir, _
+		"Peace preset (*.peace)",BitOR($FD_PATHMUSTEXIST,$FD_PROMPTOVERWRITE),FileAddExtension($Name,$FileExtension),$GUI)
+	If @error Then Return
+	Local $Path = FileAddExtension($File,$FileExtension)
+	If $Path <> $File And FileExists($Path) Then
+		If MsgBox(BitOR($MB_YESNO,$MB_ICONQUESTION,$MB_DEFBUTTON2),$ShortTitle, _
+			OpusText("Substituir o arquivo?","Replace the file?") & @CRLF & $Path,0,$GUI) <> $IDYES Then Return
+	EndIf
+	Local $Temporary = _TempFile(StringLeft($Path,StringInStr($Path,"\",0,-1)-1))
+	SaveFile($Temporary,"",$ConfigurationIdentifier,$ConfigurationDescription,$ConfigurationWebPage)
+	If FileExists($Temporary) And FileMove($Temporary,$Path,$FC_OVERWRITE) Then Return
+	FileDelete($Temporary)
+	MsgBox(BitOR($MB_OK,$MB_ICONERROR),$ShortTitle,OpusText("Falha ao exportar o preset.","Could not export the preset."),0,$GUI)
+EndFunc
+
+Func OpusComboStyle()								; owner-drawn in the Opus dark skin so the selection field follows the theme
+	If $Skin = $OpusGlassSkin And Not $VisualImpaired And Not $SkinButtons Then Return $CBS_DROPDOWNLIST+$CBS_OWNERDRAWFIXED+$CBS_HASSTRINGS+$WS_VSCROLL
+	Return $CBS_DROPDOWNLIST+$WS_VSCROLL
+EndFunc
+
+Func OpusNotify($hWnd,$Message,$wParam,$lParam)		; custom draw the main volume trackbar as a flat gray rail
+	If $hWnd <> $GUI Or Not $MainVolumeSlider Then Return $GUI_RUNDEFMSG
+	Local $Header = DllStructCreate("hwnd From;uint_ptr ID;int Code",$lParam)
+	If DllStructGetData($Header,"Code") <> $NM_CUSTOMDRAW Then Return $GUI_RUNDEFMSG
+	Local $Slider = GUICtrlGetHandle($MainVolumeSlider)
+	If DllStructGetData($Header,"From") <> $Slider Then Return $GUI_RUNDEFMSG
+	Local $Draw = DllStructCreate("hwnd From;uint_ptr ID;int Code;dword Stage;handle DC;long Left;long Top;long Right;long Bottom;dword_ptr Item;uint State;lparam Param",$lParam)
+	Local $Stage = DllStructGetData($Draw,"Stage")
+	If $Stage = 1 Then Return 0x20								; CDDS_PREPAINT -> CDRF_NOTIFYITEMDRAW
+	If $Stage <> 0x10001 Then Return 0							; only CDDS_ITEMPREPAINT
+	Local $Part = DllStructGetData($Draw,"Item")
+	If $Part = 1 Then Return 4									; TBCD_TICS: no ticks (CDRF_SKIPDEFAULT)
+	Local $Canvas = _GDIPlus_GraphicsCreateFromHDC(DllStructGetData($Draw,"DC"))
+	_GDIPlus_GraphicsSetSmoothingMode($Canvas,$GDIP_SMOOTHINGMODE_HIGHQUALITY)
+	Local $Left = DllStructGetData($Draw,"Left"),$Top = DllStructGetData($Draw,"Top"),$Right = DllStructGetData($Draw,"Right"),$Bottom = DllStructGetData($Draw,"Bottom")
+	Local $Thumb = _GUICtrlSlider_GetThumbRect($Slider)
+	Local $ThumbCenter = IsArray($Thumb) ? Round(($Thumb[0]+$Thumb[2])/2) : Round(($Left+$Right)/2)
+	If $Part = 3 Then											; TBCD_CHANNEL
+		Local $Middle = Round(($Top+$Bottom)/2)
+		Local $Track = _GDIPlus_BrushCreateSolid(0xFF3A3A3A),$Fill = _GDIPlus_BrushCreateSolid(0xFFBDBDBD)
+		_GDIPlus_GraphicsFillRect($Canvas,$Left,$Middle-1,$Right-$Left,2,$Track)
+		_GDIPlus_GraphicsFillRect($Canvas,$Left,$Middle-1,Max(0,$ThumbCenter-$Left),2,$Fill)
+		_GDIPlus_BrushDispose($Fill)
+		_GDIPlus_BrushDispose($Track)
+	ElseIf $Part = 2 Then										; TBCD_THUMB
+		Local $Back = _GDIPlus_BrushCreateSolid(0xFF000000+$SkinBackColor),$Dot = _GDIPlus_BrushCreateSolid(0xFFE4E4E4)
+		_GDIPlus_GraphicsFillRect($Canvas,$Left,$Top,$Right-$Left,$Bottom-$Top,$Back)
+		Local $CenterY = ($Top+$Bottom)/2
+		_GDIPlus_GraphicsFillEllipse($Canvas,$ThumbCenter-6,$CenterY-6,12,12,$Dot)
+		_GDIPlus_BrushDispose($Dot)
+		_GDIPlus_BrushDispose($Back)
+	EndIf
+	_GDIPlus_GraphicsDispose($Canvas)
+	Return 4													; CDRF_SKIPDEFAULT
+EndFunc
+
+Func OpusPaintComboFrame($Handle,$DC)				; flat closed combo: fill whole control, thin border and chevron instead of the 3D edge
+	Local $Client = _WinAPI_GetClientRect($Handle)
+	Local $Width = DllStructGetData($Client,"Right"),$Height = DllStructGetData($Client,"Bottom")
+	DllCall("gdi32.dll","int","SelectClipRgn","handle",$DC,"handle",0)	; the item DC is clipped to the item rect
+	Local $Brush = _WinAPI_CreateSolidBrush(ColorRGBtoBGR($SkinBoxColor))
+	_WinAPI_FillRect($DC,$Client,$Brush)
+	_WinAPI_DeleteObject($Brush)
+	Local $Focused = _WinAPI_GetFocus() = $Handle Or _SendMessage($Handle,$CB_GETDROPPEDSTATE) <> 0
+	$Brush = _WinAPI_CreateSolidBrush(ColorRGBtoBGR($Focused ? 0x5A5A5A : 0x333333))
+	DllCall("user32.dll","int","FrameRect","handle",$DC,"struct*",$Client,"handle",$Brush)
+	_WinAPI_DeleteObject($Brush)
+	Local $CenterX = $Width-12,$CenterY = Round($Height/2)
+	Local $Pen = _WinAPI_CreatePen($PS_SOLID,1,ColorRGBtoBGR(0xBDBDBD))
+	Local $OldPen = _WinAPI_SelectObject($DC,$Pen)
+	For $Row = 0 To 3													; small chevron, one pixel row per step
+		_WinAPI_DrawLine($DC,$CenterX-3+$Row,$CenterY-2+$Row,$CenterX+4-$Row,$CenterY-2+$Row)
+	Next
+	_WinAPI_SelectObject($DC,$OldPen)
+	_WinAPI_DeleteObject($Pen)
+EndFunc
+Func OpusDrawComboItem(ByRef $Item)
+	Local $Handle = DllStructGetData($Item,6),$DC = DllStructGetData($Item,7)
+	Local $ItemID = DllStructGetData($Item,3),$State = DllStructGetData($Item,5)
+	Local $Rect = DllStructCreate($tagRECT)
+	For $Edge = 1 To 4
+		DllStructSetData($Rect,$Edge,DllStructGetData($Item,8,$Edge))
+	Next
+	Local $Field = BitAND($State,0x1000) <> 0						; ODS_COMBOBOXEDIT: the closed selection field
+	If $Field Then OpusPaintComboFrame($Handle,$DC)
+	Local $Selected = BitAND($State,1) <> 0 And Not $Field
+	Local $Brush = _WinAPI_CreateSolidBrush(ColorRGBtoBGR($Selected ? $OpusSelectColor : $SkinBoxColor))
+	_WinAPI_FillRect($DC,$Rect,$Brush)
+	_WinAPI_DeleteObject($Brush)
+	If $ItemID < 4294967295 Then							; itemID is uint; -1 (no item) arrives as 4294967295
+		Local $Caption = ""
+		_GUICtrlComboBox_GetLBText($Handle,$ItemID,$Caption)
+		DllStructSetData($Rect,"Left",DllStructGetData($Rect,"Left")+4)
+		Local $Font = _WinAPI_SelectObject($DC,_SendMessage($Handle,$WM_GETFONT))
+		Local $TextColor = _WinAPI_SetTextColor($DC,ColorRGBtoBGR($SkinTextColor))
+		Local $BackgroundMode = _WinAPI_SetBkMode($DC,$TRANSPARENT)
+		_WinAPI_DrawText($DC,$Caption,$Rect,BitOR($DT_SINGLELINE,$DT_VCENTER,$DT_NOPREFIX))
+		_WinAPI_SetBkMode($DC,$BackgroundMode)
+		_WinAPI_SetTextColor($DC,$TextColor)
+		_WinAPI_SelectObject($DC,$Font)
+	EndIf
+	Return 1
+EndFunc
+
+Func OpusCombo($X,$Y,$Width,$Height)
+	Local $Combo = GUICtrlCreateCombo("",$X,$Y,$Width,$Height,OpusComboStyle())
+	If $Skin >= 1 Then
+		If $Skin = $OpusGlassSkin Then OpusDarkControl($Combo)
+		GUICtrlSetBkColor($Combo,$SkinBoxColor)
+		GUICtrlSetColor($Combo,$SkinInputColor)
+	EndIf
+	Return $Combo
+EndFunc
+
+Func OpusInsetInput($Control,$X,$Y,$Width,$Height)	; shrink the edit to one text line centered in its box; the box itself is painted by OpusPaintGlass
+	Local Const $TextHeight = 15
+	If Not $OpusGlassPanel[3] Then Return GUICtrlSetPos($Control,$X,$Y,$Width,$Height)	; no painted boxes without the flat panel
+	Local $Handle = GUICtrlGetHandle($Control)
+	_WinAPI_SetWindowLong($Handle,$GWL_STYLE,BitOR(BitAND(_WinAPI_GetWindowLong($Handle,$GWL_STYLE),BitNOT(BitOR($ES_LEFT,$ES_RIGHT,$ES_CENTER))),$ES_CENTER))
+	GUICtrlSetPos($Control,$X+4,$Y+Ceiling(($Height-$TextHeight)/2),$Width-8,$TextHeight)
+	For $Index = 0 To $OpusInputCount-1
+		If $OpusInputs[$Index] = $Control Then Return
+	Next
+	If $OpusInputCount < UBound($OpusInputs) Then
+		$OpusInputs[$OpusInputCount] = $Control
+		$OpusInputCount += 1
+	EndIf
+EndFunc
+
+Func OpusPaintInputBoxes($Canvas)						; rounded flat boxes behind the inset edits
+	If $OpusInputCount = 0 Then Return
+	Local $Brush = _GDIPlus_BrushCreateSolid(0xFF000000+$SkinBoxColor)
+	Local $Point = DllStructCreate("long X;long Y")
+	For $Index = 0 To $OpusInputCount-1
+		Local $Handle = GUICtrlGetHandle($OpusInputs[$Index])
+		If Not $Handle Or Not _WinAPI_IsWindowVisible($Handle) Then ContinueLoop
+		Local $Rect = _WinAPI_GetWindowRect($Handle)
+		DllStructSetData($Point,"X",DllStructGetData($Rect,"Left"))
+		DllStructSetData($Point,"Y",DllStructGetData($Rect,"Top"))
+		_WinAPI_ScreenToClient($GUI,$Point)
+		Local $X = DllStructGetData($Point,"X")-4,$Y = DllStructGetData($Point,"Y")-3
+		Local $Width = DllStructGetData($Rect,"Right")-DllStructGetData($Rect,"Left")+8,$Height = DllStructGetData($Rect,"Bottom")-DllStructGetData($Rect,"Top")+6
+		Local $Shape = _GDIPlus_PathCreate(),$Corner = 6
+		_GDIPlus_PathAddArc($Shape,$X,$Y,$Corner,$Corner,180,90)
+		_GDIPlus_PathAddArc($Shape,$X+$Width-$Corner-1,$Y,$Corner,$Corner,270,90)
+		_GDIPlus_PathAddArc($Shape,$X+$Width-$Corner-1,$Y+$Height-$Corner-1,$Corner,$Corner,0,90)
+		_GDIPlus_PathAddArc($Shape,$X,$Y+$Height-$Corner-1,$Corner,$Corner,90,90)
+		_GDIPlus_PathCloseFigure($Shape)
+		_GDIPlus_GraphicsFillPath($Canvas,$Shape,$Brush)
+		_GDIPlus_PathDispose($Shape)
+	Next
+	_GDIPlus_BrushDispose($Brush)
+EndFunc
+
+Func OpusDarkControl($Control)						; native dark rendering for combo boxes (Windows 10 1903+ and 11)
+	Local Static $AppModeSet = False
+	Local $Handle = GUICtrlGetHandle($Control)
+	If Not $AppModeSet Then
+		DllCall("uxtheme.dll","int",135,"int",2)		; SetPreferredAppMode(ForceDark)
+		$AppModeSet = True
+	EndIf
+	DllCall("uxtheme.dll","bool",133,"hwnd",$Handle,"bool",True)	; AllowDarkModeForWindow
+	_WinAPI_SetWindowTheme($Handle,"","")							; unthemed so skin colors paint the selection field
+	GUICtrlSetBkColor($Control,$SkinBoxColor)
+	GUICtrlSetColor($Control,$SkinInputColor)
+EndFunc
+
+Func OpusHideControls(Const ByRef $Controls)
+	For $Control In $Controls
+		If Not $Control Then ContinueLoop
+		GUICtrlSetState($Control,$GUI_HIDE)
+		; Some legacy state updates show these controls as their feature status changes.
+		GUICtrlSetPos($Control,-5000,-5000)
+	Next
+EndFunc
+
+Func OpusFillChannels()
+	_GUICtrlComboBox_BeginUpdate($OpusChannelPicker)
+	_GUICtrlComboBox_ResetContent($OpusChannelPicker)
+	For $Channel = 0 To UBound($Equalizer)-1
+		_GUICtrlComboBox_AddString($OpusChannelPicker,$Equalizer[$Channel][0][3])
+	Next
+	_GUICtrlComboBox_SetCurSel($OpusChannelPicker,$CurrentSpeaker)
+	_GUICtrlComboBox_EndUpdate($OpusChannelPicker)
+EndFunc
+
+Func OpusSelectBand($Band)
+	If $Band = $OpusBand Then Return
+	If $OpusBand >= 0 Then
+		GUICtrlSetState($Frequencies[$OpusBand],$GUI_HIDE)
+		GUICtrlSetState($Qualities[$OpusBand],$GUI_HIDE)
+		If $Skin >= 1 Then GUICtrlSetColor($OpusBandLabels[$OpusBand],$SkinTextColor)
+	EndIf
+	$OpusBand = $Band
+	GUICtrlSetState($Frequencies[$Band],$GUI_SHOW)
+	GUICtrlSetState($Qualities[$Band],$GUI_SHOW)
+	If $Skin >= 1 Then GUICtrlSetColor($OpusBandLabels[$Band],$SkinLinkTextColor)
+	GUICtrlSetData($OpusBandTitle,OpusText("Banda ","Band ") & ($Band+1))
+	OpusRefreshBandFilter()
+	$DrawSliders = True
+EndFunc
+
+Func OpusRefreshBandLabels()
+	For $Band = 0 To UBound($OpusBandLabels)-1
+		Local $Frequency = GUICtrlRead($Frequencies[$Band])
+		GUICtrlSetData($OpusBandLabels[$Band],Number($Frequency) > 0 ? $Frequency : ChrW(8211))
+	Next
+	OpusRefreshBandFilter()
+EndFunc
+
+Func OpusRefreshBandFilter()
+	If $OpusBand < 0 Or Not $OpusBandFilter Then Return
+	Local $Filter = $Equalizer[$CurrentSpeaker][4][$OpusBand]
+	Local $Graphic = $Equalizer[$CurrentSpeaker][0][4]
+	GUICtrlSetData($OpusBandFilter,$Graphic ? "GEQ" : ($Equalizer[$CurrentSpeaker][5][$OpusBand] ? $Text[3198] : $Text[3200+$Filter]))
+	GUICtrlSetState($OpusBandFilter,$Graphic ? $GUI_DISABLE : $GUI_ENABLE)
+EndFunc
+
+Func OpusButton($Caption,$X,$Y,$Width,$Height)
+	Local $Button = GUICtrlCreateButton($Caption,$X,$Y,$Width,$Height)
+	If $Skin >= 1 And Not $SkinButtons Then
+		GUICtrlSetBkColor($Button,$SkinButtonBackColor)
+		GUICtrlSetColor($Button,$SkinButtonTextColor)
+	EndIf
+	Return $Button
+EndFunc
+
+Func OpusProgress($X,$Y,$Width,$Height)
+	Local $Progress = GUICtrlCreateProgress($X,$Y,$Width,$Height)
+	If $Skin = $OpusGlassSkin And Not $VisualImpaired Then
+		_WinAPI_SetWindowTheme(GUICtrlGetHandle($Progress),"","")
+		GUICtrlSetBkColor($Progress,$SkinBoxColor)
+		GUICtrlSetColor($Progress,$SkinLinkTextColor)
+	EndIf
+	Return $Progress
+EndFunc
+
+Func OpusPaintGlass($Handle,$Message,$HDC,$Unused)
+	If $Handle <> $GUI Then Return $GUI_RUNDEFMSG
+	$DrawPreAmp = True
+	$DrawSliders = True
+	$RepaintGUI = True									; idle main loop skips drawing unless a repaint is requested
+	Local $Rect = _WinAPI_GetClientRect($Handle)
+	Local $Canvas = _GDIPlus_GraphicsCreateFromHDC($HDC)
+	Local $Backdrop = _GDIPlus_BrushCreateSolid(0xFF000000+$SkinBackColor)
+	_GDIPlus_GraphicsFillRect($Canvas,0,0,DllStructGetData($Rect,"Right"),DllStructGetData($Rect,"Bottom"),$Backdrop)
+	_GDIPlus_BrushDispose($Backdrop)
+
+	Local $X = $OpusGlassPanel[0]+ScrollbarOffsetX(),$Y = $OpusGlassPanel[1]
+	Local $Right = $X+$OpusGlassPanel[2]-1,$Bottom = $Y+$OpusGlassPanel[3]-1,$Corner = 8
+	Local $Shape = _GDIPlus_PathCreate()
+	_GDIPlus_PathAddArc($Shape,$X,$Y,$Corner,$Corner,180,90)
+	_GDIPlus_PathAddArc($Shape,$Right-$Corner,$Y,$Corner,$Corner,270,90)
+	_GDIPlus_PathAddArc($Shape,$Right-$Corner,$Bottom-$Corner,$Corner,$Corner,0,90)
+	_GDIPlus_PathAddArc($Shape,$X,$Bottom-$Corner,$Corner,$Corner,90,90)
+	_GDIPlus_PathCloseFigure($Shape)
+	_GDIPlus_GraphicsSetSmoothingMode($Canvas,$GDIP_SMOOTHINGMODE_HIGHQUALITY)
+	Local $Glass = _GDIPlus_BrushCreateSolid($OpusGlassTop)
+	Local $Rim = _GDIPlus_BrushCreateSolid($OpusFlatBorder)
+	Local $Border = _GDIPlus_PenCreate2($Rim,1)
+	_GDIPlus_GraphicsFillPath($Canvas,$Shape,$Glass)
+	_GDIPlus_GraphicsDrawPath($Canvas,$Shape,$Border)
+	OpusPaintInputBoxes($Canvas)
+	_GDIPlus_PenDispose($Border)
+	_GDIPlus_BrushDispose($Rim)
+	_GDIPlus_BrushDispose($Glass)
+	_GDIPlus_PathDispose($Shape)
+	_GDIPlus_GraphicsDispose($Canvas)
+	Return 1
+EndFunc
+
+Func OpusDrawRail($Graphics,$X,$Y,$Width,$Height,$Value,$Vertical,$Enabled,$Highlight,$BackColor = -1,$ThumbColor = -1)
+	If $Vertical Then
+		$Y += 2
+		$Height -= 4
+	EndIf
+	Local $Bitmap = _GDIPlus_BitmapCreateFromGraphics($Width,$Height,$Graphics)
+	Local $Canvas = _GDIPlus_ImageGetGraphicsContext($Bitmap)
+	Local $Background
+	If $BackColor > -1 Then
+		$Background = _GDIPlus_BrushCreateSolid(0xFF000000+$BackColor)
+	ElseIf $Vertical Then
+		$Background = _GDIPlus_BrushCreateSolid($OpusGlassTop)
+	Else
+		$Background = _GDIPlus_BrushCreateSolid(0xFF000000+$SkinBackColor)
+	EndIf
+	_GDIPlus_GraphicsFillRect($Canvas,0,0,$Width,$Height,$Background)
+	_GDIPlus_BrushDispose($Background)
+	_GDIPlus_GraphicsSetSmoothingMode($Canvas,$GDIP_SMOOTHINGMODE_HIGHQUALITY)
+
+	Local $Long = $Vertical ? $Height : $Width,$Cross = Round(($Vertical ? $Width : $Height)/2)
+	Local $Inset = $Vertical ? 5 : 7,$Center = Round($Long/2)
+	$Value = Max(0,Min(1,$Value))
+	Local $Position = Round($Inset+($Long-2*$Inset)*($Vertical ? 1-$Value : $Value))
+	Local $Track = _GDIPlus_PenCreate(0xFF3A3A3A,2)
+	Local $Tick = _GDIPlus_PenCreate(0xFF4A4A4A,1)
+	Local $Accent = $Enabled ? ($Highlight ? $OpusGlassAccent : 0xFFBDBDBD) : 0xFF6A6A6A
+	If $Enabled And $ThumbColor > -1 Then $Accent = 0xFF000000+$ThumbColor
+	Local $Fill = _GDIPlus_PenCreate($Accent,3)
+	Local $Edge = _GDIPlus_PenCreate($Highlight ? 0xFFFFFFFF : 0xFF1D1D1D,1)
+	Local $Dot = _GDIPlus_BrushCreateSolid($Accent)
+	If $Vertical Then
+		_GDIPlus_GraphicsDrawLine($Canvas,$Cross,$Inset,$Cross,$Long-$Inset,$Track)
+		If $SliderTick Then _GDIPlus_GraphicsDrawLine($Canvas,3,$Center,$Width-3,$Center,$Tick)
+		_GDIPlus_GraphicsDrawLine($Canvas,$Cross,$Center,$Cross,$Position,$Fill)
+		_GDIPlus_GraphicsFillEllipse($Canvas,$Cross-5,$Position-5,10,10,$Dot)
+		_GDIPlus_GraphicsDrawEllipse($Canvas,$Cross-5,$Position-5,10,10,$Edge)
+	Else
+		_GDIPlus_GraphicsDrawLine($Canvas,$Inset,$Cross,$Long-$Inset,$Cross,$Track)
+		If $SliderTick Then _GDIPlus_GraphicsDrawLine($Canvas,$Center,$Cross-6,$Center,$Cross+6,$Tick)
+		_GDIPlus_GraphicsDrawLine($Canvas,$Center,$Cross,$Position,$Cross,$Fill)
+		_GDIPlus_GraphicsFillEllipse($Canvas,$Position-5,$Cross-5,10,10,$Dot)
+		_GDIPlus_GraphicsDrawEllipse($Canvas,$Position-5,$Cross-5,10,10,$Edge)
+	EndIf
+	_GDIPlus_BrushDispose($Dot)
+	_GDIPlus_PenDispose($Edge)
+	_GDIPlus_PenDispose($Fill)
+	_GDIPlus_PenDispose($Tick)
+	_GDIPlus_PenDispose($Track)
+	_GDIPlus_GraphicsDrawImageRect($Graphics,$Bitmap,$X+ScrollbarOffsetX(),$Y,$Width,$Height)
+	_GDIPlus_GraphicsDispose($Canvas)
+	_GDIPlus_BitmapDispose($Bitmap)
+EndFunc
+
+Func OpusPopup($Button, Const ByRef $Actions)
+	Local $Menu = _GUICtrlMenu_CreatePopup()
+	Local $Dark = $Skin = $OpusGlassSkin And Not $VisualImpaired And Not $SkinButtons
+	If $Dark Then
+		$OpusMenuItems = $Actions
+		GUIRegisterMsg($WM_MEASUREITEM,"OpusMeasureMenu")
+	EndIf
+	Local $Item = 0
+	For $Index = 0 To UBound($Actions)-1
+		If Not $Actions[$Index][0] Or $Actions[$Index][1] = "" Then ContinueLoop
+		_GUICtrlMenu_AddMenuItem($Menu,$Actions[$Index][1],$Actions[$Index][0])
+		If $Dark Then
+			_GUICtrlMenu_SetItemData($Menu,$Item,$Index)
+			_GUICtrlMenu_SetItemType($Menu,$Item,$MFT_OWNERDRAW)
+		EndIf
+		$Item += 1
+	Next
+	Local $Rect = _WinAPI_GetWindowRect(GUICtrlGetHandle($Button))
+	Local $Selection = _GUICtrlMenu_TrackPopupMenu($Menu,$GUI,DllStructGetData($Rect,"Left"),DllStructGetData($Rect,"Bottom"),1,1,3)
+	_GUICtrlMenu_DestroyMenu($Menu)
+	If $Dark Then
+		GUIRegisterMsg($WM_MEASUREITEM,"")
+		ReDim $OpusMenuItems[0][2]
+	EndIf
+	Return $Selection
+EndFunc
+
+Func OpusMeasureMenu($Handle,$Message,$ControlID,$Data)
+	If $Handle <> $GUI Then Return $GUI_RUNDEFMSG
+	Local $Item = DllStructCreate("uint Type;uint ControlID;uint ID;uint Width;uint Height;ulong_ptr Data",$Data)
+	If DllStructGetData($Item,"Type") <> 1 Then Return $GUI_RUNDEFMSG
+	Local $Caption = $OpusMenuItems[DllStructGetData($Item,"Data")][1]
+	Local $DC = _WinAPI_GetDC($Handle)
+	Local $OldFont = _WinAPI_SelectObject($DC,_WinAPI_GetStockObject($DEFAULT_GUI_FONT))
+	Local $Size = _WinAPI_GetTextExtentPoint32($DC,$Caption)
+	_WinAPI_SelectObject($DC,$OldFont)
+	_WinAPI_ReleaseDC($Handle,$DC)
+	DllStructSetData($Item,"Width",DllStructGetData($Size,1)+28)
+	DllStructSetData($Item,"Height",DllStructGetData($Size,2)+8)
+	Return 1
+EndFunc
+
+Func OpusDrawMenuItem(ByRef $Item)
+	Local $Caption = $OpusMenuItems[DllStructGetData($Item,9)][1]
+	Local $DC = DllStructGetData($Item,7)
+	Local $Selected = BitAND(DllStructGetData($Item,5),1)
+	Local $Rect = DllStructCreate($tagRECT)
+	For $Edge = 1 To 4
+		DllStructSetData($Rect,$Edge,DllStructGetData($Item,8,$Edge))
+	Next
+	Local $Brush = _WinAPI_CreateSolidBrush(ColorRGBtoBGR($Selected ? $OpusSelectColor : $SkinBoxColor))
+	_WinAPI_FillRect($DC,$Rect,$Brush)
+	_WinAPI_DeleteObject($Brush)
+	DllStructSetData($Rect,"Left",DllStructGetData($Rect,"Left")+14)
+	Local $Font = _WinAPI_SelectObject($DC,_WinAPI_GetStockObject($DEFAULT_GUI_FONT))
+	Local $TextColor = _WinAPI_SetTextColor($DC,ColorRGBtoBGR($SkinTextColor))
+	Local $BackgroundMode = _WinAPI_SetBkMode($DC,$TRANSPARENT)
+	_WinAPI_DrawText($DC,$Caption,$Rect,BitOR($DT_SINGLELINE,$DT_VCENTER,$DT_NOPREFIX))
+	_WinAPI_SetBkMode($DC,$BackgroundMode)
+	_WinAPI_SetTextColor($DC,$TextColor)
+	_WinAPI_SelectObject($DC,$Font)
+	Return 1
 EndFunc
 
 Func SetConfiguration()									; set equalizer APO and GUI to configuration
@@ -28387,6 +29144,7 @@ Func EnableGraphicEQbutton()
 		GUICtrlSetState($GraphAddBassTrebleCheck,$GUI_ENABLE)
 		GUICtrlSetState($GraphAddBassTrebleLabel,$GUI_ENABLE)
 	EndIf
+	OpusRefreshBandFilter()
 EndFunc
 
 Func ShowAutomationButton()
@@ -29286,10 +30044,12 @@ Func CopyFilterFile()									; copy to Equalizer APO config directory to activa
 			Return
 		EndIf
 	Until $FileHandle <> -1
-	If $MainProgramLabel <> 0 And $ConfigWriteError Then
+	If $MainProgramErrorLabel <> 0 And $ConfigWriteError Then
 		GUICtrlSetState($MainProgramErrorLabel,$GUI_HIDE)
-		GUICtrlSetState($MainProgramLabel,$GUI_SHOW)
-		GUICtrlSetData($MainProgramLabel,$Text[30])
+		If $MainProgramLabel <> 0 Then
+			GUICtrlSetState($MainProgramLabel,$GUI_SHOW)
+			GUICtrlSetData($MainProgramLabel,$OpusPreview And $OpusPresetPicker ? OpusPreviewStatus() : $Text[30])
+		EndIf
 	EndIf
 	WriteToLog("Lock on config file in " & TimerDiff($TimerHandle) & " milliseconds")
 	; copy file to activate
