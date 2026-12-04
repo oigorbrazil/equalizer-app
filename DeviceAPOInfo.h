@@ -96,6 +96,8 @@ public:
 	std::wstring getPreMixChildGuid();
 	std::wstring getPostMixChildGuid();
 	void testAPOInstallation();
+	// true when the upstream Equalizer APO is registered on this device
+	bool hasUpstreamAPO() const;
 
 private:
 	void fail(const std::wstring& functionName, HRESULT hr);
@@ -120,6 +122,7 @@ private:
 
 	bool input;
 	bool installed;
+	bool upstreamAPO = false;
 	std::wstring version;
 	InstallState currentInstallState;
 	// selection in GUI

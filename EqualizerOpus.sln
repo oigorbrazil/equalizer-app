@@ -27,6 +27,11 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DeviceSelector", "DeviceSel
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "UpdateChecker", "UpdateChecker\UpdateChecker.vcxproj", "{9BFA1AEF-9DE9-4451-AA50-8F6D475164A3}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "OpusDevice", "OpusDevice\OpusDevice.vcxproj", "{3385EFA8-E35D-4227-AE98-D6DF8B3DF6E4}"
+	ProjectSection(ProjectDependencies) = postProject
+		{6758B50E-B9F0-4389-A61D-A842F0545E1B} = {6758B50E-B9F0-4389-A61D-A842F0545E1B}
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|ARM64 = Debug|ARM64
@@ -109,6 +114,14 @@ Global
 		{9BFA1AEF-9DE9-4451-AA50-8F6D475164A3}.Release|Win32.Build.0 = Release|Win32
 		{9BFA1AEF-9DE9-4451-AA50-8F6D475164A3}.Release|x64.ActiveCfg = Release|x64
 		{9BFA1AEF-9DE9-4451-AA50-8F6D475164A3}.Release|x64.Build.0 = Release|x64
+		{3385EFA8-E35D-4227-AE98-D6DF8B3DF6E4}.Debug|ARM64.ActiveCfg = Debug|x64
+		{3385EFA8-E35D-4227-AE98-D6DF8B3DF6E4}.Debug|Win32.ActiveCfg = Debug|x64
+		{3385EFA8-E35D-4227-AE98-D6DF8B3DF6E4}.Debug|x64.ActiveCfg = Debug|x64
+		{3385EFA8-E35D-4227-AE98-D6DF8B3DF6E4}.Debug|x64.Build.0 = Debug|x64
+		{3385EFA8-E35D-4227-AE98-D6DF8B3DF6E4}.Release|ARM64.ActiveCfg = Release|x64
+		{3385EFA8-E35D-4227-AE98-D6DF8B3DF6E4}.Release|Win32.ActiveCfg = Release|x64
+		{3385EFA8-E35D-4227-AE98-D6DF8B3DF6E4}.Release|x64.ActiveCfg = Release|x64
+		{3385EFA8-E35D-4227-AE98-D6DF8B3DF6E4}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

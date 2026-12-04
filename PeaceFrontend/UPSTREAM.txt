@@ -8,9 +8,9 @@ O código do Peace e seus recursos estão nesta pasta, com as alterações
 do Opus indicadas no cabeçalho de Peace/Peace.au3. O Opus abre no modo
 simples. Mostrar tudo dá acesso aos controles completos do Peace.
 
-Com o Peace original fechado, o Opus usa o Equalizer APO registrado
-no Windows. Quando o Peace está aberto ou o motor não foi encontrado,
-a janela mostra Prévia local. Nesse modo os filtros ficam em preview/peace.txt.
+O Opus usa o próprio motor (veja Engine\README.txt) e não depende do
+Equalizer APO nem do Peace. Quando o motor não foi encontrado, a janela
+mostra Prévia local. Nesse modo os filtros ficam em preview\opus.txt.
 Também é possível iniciar a prévia passando --preview ao executável.
 
 Para compilar, use o AutoIt portátil 3.3.18.0 e execute Build-Opus.ps1
