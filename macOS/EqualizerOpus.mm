@@ -139,11 +139,11 @@ UTType* peaceFileType()
 - (void)buildMenus
 {
     NSMenu* menu = [NSMenu new];
-    NSMenuItem* app = [[NSMenuItem alloc] initWithTitle:@"Equalizer Opus" action:nullptr keyEquivalent:@""];
-    NSMenu* appMenu = [[NSMenu alloc] initWithTitle:@"Equalizer Opus"];
-    [appMenu addItemWithTitle:@"Sobre o Equalizer Opus" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    NSMenuItem* app = [[NSMenuItem alloc] initWithTitle:@"Equalizer App" action:nullptr keyEquivalent:@""];
+    NSMenu* appMenu = [[NSMenu alloc] initWithTitle:@"Equalizer App"];
+    [appMenu addItemWithTitle:@"Sobre o Equalizer App" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
     [appMenu addItem:NSMenuItem.separatorItem];
-    [appMenu addItemWithTitle:@"Encerrar Equalizer Opus" action:@selector(terminate:) keyEquivalent:@"q"];
+    [appMenu addItemWithTitle:@"Encerrar Equalizer App" action:@selector(terminate:) keyEquivalent:@"q"];
     app.submenu = appMenu;
     [menu addItem:app];
 
@@ -161,7 +161,7 @@ UTType* peaceFileType()
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 866, 440)
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
         backing:NSBackingStoreBuffered defer:NO];
-    _window.title = @"Equalizer Opus";
+    _window.title = @"Equalizer App";
     _window.backgroundColor = [NSColor colorWithSRGBRed:0.063 green:0.094 blue:0.141 alpha:1];
     _window.contentMinSize = NSMakeSize(590, 410);
     _window.releasedWhenClosed = NO;
