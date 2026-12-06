@@ -20,7 +20,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $outputFolder = New-Item -ItemType Directory -Path $OutputDirectory -Force
-$program = Join-Path $outputFolder.FullName 'EqualizerOpus.exe'
+$program = Join-Path $outputFolder.FullName 'EqualizerApp.exe'
 $arguments = @(
     '/in', ('"' + $sourceFile + '"')
     '/out', ('"' + $program + '"')

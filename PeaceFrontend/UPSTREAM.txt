@@ -1,4 +1,4 @@
-Equalizer Opus
+Equalizer App
 Interface do Equalizer APO baseada no Peace 1.7.0.12 de Peter Verbeek.
 Licença GNU GPL v2. Veja License.txt na raiz do repositório.
 Fonte oficial: https://sourceforge.net/projects/peace-equalizer-apo-extension/files/Source%20code/
@@ -15,4 +15,4 @@ Também é possível iniciar a prévia passando --preview ao executável.
 
 Para compilar, use o AutoIt portátil 3.3.18.0 e execute Build-Opus.ps1
 com -AutoItRoot apontando para a pasta que contém Au3Check.exe e
--OutputDirectory indicando a pasta em que deseja gerar EqualizerOpus.exe.
+-OutputDirectory indicando a pasta em que deseja gerar EqualizerApp.exe.

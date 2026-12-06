@@ -1,20 +1,20 @@
 ; Equalizer Opus changes, 2026-12-01. Based on Peace 1.7.0.12 by P.E. Verbeek (GPLv2).
 #NoTrayIcon
-#pragma compile(ProductName, Equalizer Opus)
-#pragma compile(FileDescription, Equalizer Opus - interface for Equalizer APO)
+#pragma compile(ProductName, Equalizer App)
+#pragma compile(FileDescription, Equalizer App - system equalizer)
 #pragma compile(FileVersion, 1.7.0.12)
 #pragma compile(ProductVersion, 1.7.0.12)
 #pragma compile(LegalCopyright, P.E. Verbeek)
 #Region ;**** Directives created by AutoIt3Wrapper_GUI ****
 #AutoIt3Wrapper_Icon=Images\icon.ico
-#AutoIt3Wrapper_Outfile=EqualizerOpus.exe
-#AutoIt3Wrapper_Outfile_x64=EqualizerOpus64.exe
+#AutoIt3Wrapper_Outfile=EqualizerApp.exe
+#AutoIt3Wrapper_Outfile_x64=EqualizerApp64.exe
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #AutoIt3Wrapper_Res_Comment=Peter's Equalizer APO Configuration Extension (Peace), interface for Equalizer APO.
-#AutoIt3Wrapper_Res_Description=Equalizer Opus - interface for Equalizer APO
+#AutoIt3Wrapper_Res_Description=Equalizer App - system equalizer
 #AutoIt3Wrapper_Res_Fileversion=1.7.0.12
-#AutoIt3Wrapper_Res_ProductName=Equalizer Opus
+#AutoIt3Wrapper_Res_ProductName=Equalizer App
 #AutoIt3Wrapper_Res_ProductVersion=1.7.0.12
 #AutoIt3Wrapper_Res_LegalCopyright=P.E. Verbeek
 #AutoIt3Wrapper_Res_Language=1033
@@ -375,7 +375,7 @@ Global $eRender = 0,$eCapture = 1,$eAll = 2,$eConsole = 0,$CLSCTX_ALL = 1+2+4+16
 Global $oMMEnumerator,$MMEnumerator,$Devices,$aDevices[1][7],$DeviceIDs[1][2],$VoicemeeterDevices = 0,$DevicesFilter = 0,$DefaultRenderDeviceID = "",$DefaultCaptureDeviceID = "",$DefaultCaptureDeviceIDPrefix = "",$oAudioMeterInformation,$oAudioEndpointVolume,$pAudioMeterInformation,$NoDevices = False,$NoPeakMeter = False,$PeakValueOnTaskBar,$NoSystemVolume = False,$TaskBarObjectCreated,$oTaskBar
 Global $GUIConsole = -1,$ConsoleText
 ; program constants
-Const $ShortTitle = "Equalizer Opus"
+Const $ShortTitle = "Equalizer App",$ExistingDataName = "Equalizer Opus"
 Const $OpusPreview = OpusPreviewMode()
 Const $OpusMessageWindow = $OpusPreview ? "Equalizer Opus preview window messages" : "Equalizer Opus window messages"
 Const $TitleAndVersion = $ShortTitle & " " & FileGetVersion(@ScriptFullPath)
@@ -384,7 +384,7 @@ Const $ProgramWebsite = "https://sourceforge.net/projects/peace-equalizer-apo-ex
 Const $WindowsVersion = WindowsVersionWorld(),$Pi = 3.14159265358979323846,$2Pi = 6.28318530717958647692,$SilenceSoundFile = "silence.wav",$ButtonHoverTime = 150
 Const $EqualizerAPO = "EqualizerOpus",$EngineDll = "EqualizerOpusAPO.dll",$EngineDeviceTool = "OpusDevice.exe",$CommandsFile = "opus.txt",$CommandsTempFile = @ScriptDir & "\" & "peace.tmp",$IncludeLine = "Include:",$ProgramMapText = "Program Files\EqualizerOpus\config",$FileExtension = "peace",$SetFileExtension = "peaceset",$ConfigurationEditorProgram = "Editor.exe",$GraphCurvePNG = "pglpng"
 Const $LastConfiguration = "Last Configuration",$IniFileName = "peace.ini",$IniFile = @ScriptDir & "\" & $IniFileName,$ThemeFolder = "Theme",$ThemeIniFileName = "theme.ini", $ThemeIniFile = @ScriptDir & "\" & $ThemeFolder & "\" & $ThemeIniFileName,$GraphThemeIniFileName = "graphtheme.ini", $GraphThemeIniFile = @ScriptDir & "\" & $ThemeFolder & "\" & $GraphThemeIniFileName
-Const $ConfigurationsBackupFolder = $ShortTitle & " automatic configurations backup",$LanguageFileExtension = "plf",$LogInDocuments = True,$PeaceLog = "EqualizerOpus.log",$HelpFile = "Peace.chm",$ProgramExecutable = "EqualizerOpus.exe",$ProgramExecutable64 = "EqualizerOpus64.exe",$ProgramControlFile = $ShortTitle & " runtime control.ini"
+Const $ConfigurationsBackupFolder = $ExistingDataName & " automatic configurations backup",$LanguageFileExtension = "plf",$LogInDocuments = True,$PeaceLog = "EqualizerOpus.log",$HelpFile = "Peace.chm",$ProgramExecutable = "EqualizerApp.exe",$ProgramExecutable64 = "EqualizerApp64.exe",$ProgramControlFile = $ExistingDataName & " runtime control.ini"
 Const $DescriptionLineDelimiter = Chr(14),$CommandDelimiter = Chr(14),$CommandLineDelimiter = @TAB,$PropertyMaximum = 6,$SliderPropertyMaximum = 7
 Const $ButtonWidth = 88,$ButtonHeight = 25,$TextMax = 9150,$SlidersMinNumber = 7,$SlidersMaxNumber = 31,$dBMultiplier = 100,$RightPaneWidth = 2*$ButtonWidth+9,$WindowVolumeWidth = 300,$WindowVolumeHeight = 28
 Const $CommandsMargin = 5,$CommandsGUIMinimumWidth = $CommandsMargin+6*($ButtonWidth+$CommandsMargin)+150,$CommandsGUIMinimumHeight = 450,$PanicMutedBValue = -30
@@ -2444,7 +2444,7 @@ Func ReadSettings()											; read program settings
 	$WriteDeviceGUID = Number(IniRead($IniFile,"General","Write Device GUID","1")) = 1
 	$AllowAbove22050 = Number(IniRead($IniFile,"General","Allow above 22050","0")) = 1
 	$MaxSliderFrequency = $AllowAbove22050 ? 99999 : $MaximumSliderFrequency
-	$BackupFolder = IniRead($IniFile,"General","Backup Folder",@MyDocumentsDir & "\" & $ShortTitle & " backup")
+	$BackupFolder = IniRead($IniFile,"General","Backup Folder",@MyDocumentsDir & "\" & $ExistingDataName & " backup")
 	$BackupSettings = Number(IniRead($IniFile,"General","Backup Settings","1")) = 1
 	$BackupConfigurations = Number(IniRead($IniFile,"General","Backup Configurations","1")) = 1
 	$RestoreSettings = Number(IniRead($IniFile,"General","Restore Settings","1")) = 1
@@ -28453,7 +28453,7 @@ EndFunc
 
 Func OpusExportPreset()
 	Local $Name = StringReplace($SelectedConfiguration,"*","")
-	If $Name = "" Then $Name = "Equalizer Opus"
+	If $Name = "" Then $Name = $ShortTitle
 	Local $File = FileSaveDialog(OpusText("Exportar preset","Export preset"),@MyDocumentsDir, _
 		"Peace preset (*.peace)",BitOR($FD_PATHMUSTEXIST,$FD_PROMPTOVERWRITE),FileAddExtension($Name,$FileExtension),$GUI)
 	If @error Then Return
