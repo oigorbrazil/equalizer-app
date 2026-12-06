@@ -11,6 +11,9 @@ param(
 $ErrorActionPreference = "Stop"
 $dll = "EqualizerOpusAPO.dll"
 $tool = "OpusDevice.exe"
+$files = @($dll, $tool, "sndfile.dll", "fftw3f.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+$regKey = "SOFTWARE\EqualizerOpus"
+$regPath = "HKLM\$regKey"
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin) { throw "Execute este script como administrador." }
@@ -20,26 +23,73 @@ function Invoke-Tool([string[]]$Arguments) {
 	if ($LASTEXITCODE -ne 0) { throw "$tool $($Arguments -join ' ') terminou com codigo $LASTEXITCODE" }
 }
 
+function Invoke-EngineRegistration([switch]$Remove) {
+	$arguments = @("/s", ('"' + (Join-Path $Target $dll) + '"'))
+	if ($Remove) { $arguments = @("/u") + $arguments }
+	$process = Start-Process -FilePath "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+	if ($process.ExitCode -ne 0) { throw "regsvr32 falhou ($($process.ExitCode))" }
+}
+
+function Invoke-WithAudioStopped([scriptblock]$Action) {
+	$restart = (Get-Service -Name AudioSrv).Status -eq 'Running'
+	if ($restart) { Stop-Service -Name AudioSrv -Force }
+	try {
+		& $Action
+	} finally {
+		if ($restart) { Start-Service -Name AudioSrv }
+	}
+}
+
+function Test-EngineRegistration([string]$ValueName) {
+	$root = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+	try {
+		$key = $root.OpenSubKey($regKey)
+		if ($null -eq $key) { return $false }
+		try {
+			return (-not $ValueName) -or ($key.GetValueNames() -contains $ValueName)
+		} finally {
+			$key.Dispose()
+		}
+	} finally {
+		$root.Dispose()
+	}
+}
+
 if ($Uninstall) {
-	if (Test-Path "$Target\$tool") { Invoke-Tool @("uninstall", "all") }
-	if (Test-Path "$Target\$dll") { Start-Process regsvr32.exe -ArgumentList "/u /s `"$Target\$dll`"" -Wait }
-	& reg.exe delete "HKLM\SOFTWARE\EqualizerOpus" /f /reg:64 2>$null | Out-Null
-	# the audio engine may still hold the DLL until the service restarts
-	Restart-Service AudioSrv -Force -ErrorAction SilentlyContinue
-	Get-ChildItem $Target -Exclude config -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+	if (Test-Path -LiteralPath "$Target\$tool") { Invoke-Tool @("uninstall", "all") }
+	Invoke-WithAudioStopped {
+		if (Test-Path -LiteralPath "$Target\$dll") { Invoke-EngineRegistration -Remove }
+		if (Test-EngineRegistration) {
+			& reg.exe delete $regPath /f /reg:64 | Out-Null
+			if ($LASTEXITCODE -ne 0) { throw "falha ao remover $regPath" }
+		}
+		foreach ($file in $files) {
+			$path = Join-Path $Target $file
+			if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
+		}
+	}
 	"Motor removido. A pasta $Target\config foi mantida com suas configuracoes."
 	return
 }
 
-$files = @($dll, $tool, "sndfile.dll", "fftw3f.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
-foreach ($f in $files) { if (-not (Test-Path "$Source\$f")) { throw "Arquivo ausente em ${Source}: $f (rode Engine\Build-Engine.ps1)" } }
+foreach ($f in $files) { if (-not (Test-Path -LiteralPath "$Source\$f" -PathType Leaf)) { throw "Arquivo ausente em ${Source}: $f (rode Engine\Build-Engine.ps1)" } }
 
 New-Item -ItemType Directory -Force "$Target\config" | Out-Null
-if (Test-Path "$Target\$dll") {
-	# replacing a loaded engine: release it first
-	Restart-Service AudioSrv -Force
+$changedFiles = @($files | Where-Object {
+	$destination = Join-Path $Target $_
+	-not (Test-Path -LiteralPath $destination -PathType Leaf) -or
+		(Get-FileHash -LiteralPath $destination).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Source $_)).Hash
+})
+$replaceFiles = {
+	foreach ($file in $changedFiles) {
+		Copy-Item -LiteralPath (Join-Path $Source $file) -Destination (Join-Path $Target $file) -Force
+	}
 }
-foreach ($f in $files) { Copy-Item "$Source\$f" "$Target\$f" -Force }
+if ($changedFiles.Count -gt 0 -and (Test-Path -LiteralPath "$Target\$dll")) {
+	Invoke-WithAudioStopped $replaceFiles
+} else {
+	& $replaceFiles
+}
 
 $config = "$Target\config\config.txt"
 if (-not (Test-Path $config)) {
@@ -48,16 +98,17 @@ if (-not (Test-Path $config)) {
 if (-not (Test-Path "$Target\config\opus.txt")) { Set-Content "$Target\config\opus.txt" "Preamp: 0 dB" -Encoding utf8 }
 # the interface runs without elevation and writes its filters here
 & icacls.exe "$Target\config" /grant "*S-1-5-32-545:(OI)(CI)M" /T /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "falha ao configurar a permissao para editar os filtros" }
 
 # reg.exe: the PowerShell registry provider is refused here on some systems
-$regPath = "HKLM\SOFTWARE\EqualizerOpus"
-foreach ($v in @(@("InstallPath", $Target), @("ConfigPath", "$Target\config"), @("EnableTrace", "false"))) {
+$values = @(@("InstallPath", $Target), @("ConfigPath", "$Target\config"))
+if (-not (Test-EngineRegistration "EnableTrace")) { $values += ,@("EnableTrace", "false") }
+foreach ($v in $values) {
 	& reg.exe add $regPath /v $v[0] /t REG_SZ /d $v[1] /f /reg:64 | Out-Null
 	if ($LASTEXITCODE -ne 0) { throw "falha ao gravar $regPath\$($v[0])" }
 }
 
-$p = Start-Process regsvr32.exe -ArgumentList "/s `"$Target\$dll`"" -Wait -PassThru
-if ($p.ExitCode -ne 0) { throw "regsvr32 falhou ($($p.ExitCode))" }
+Invoke-EngineRegistration
 
 "Motor instalado em $Target."
 & "$Target\$tool" status
