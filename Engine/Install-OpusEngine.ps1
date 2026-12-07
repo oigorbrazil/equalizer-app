@@ -1,4 +1,4 @@
-﻿# Installs or removes the Equalizer Opus engine. Run as administrator.
+﻿# Installs or removes the System Sound engine. Run as administrator.
 #   Install-OpusEngine.ps1                       install files and register the engine
 #   Install-OpusEngine.ps1 -Device default       also enable it on the default output
 #   Install-OpusEngine.ps1 -Uninstall            remove it from all devices and from the system
@@ -11,7 +11,9 @@ param(
 $ErrorActionPreference = "Stop"
 $dll = "EqualizerOpusAPO.dll"
 $tool = "OpusDevice.exe"
-$files = @($dll, $tool, "sndfile.dll", "fftw3f.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+$files = @($dll, $tool)
+# left by versions built on the Equalizer APO code; the own engine needs none of them
+$obsolete = @("sndfile.dll", "fftw3f.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
 $regKey = "SOFTWARE\EqualizerOpus"
 $regPath = "HKLM\$regKey"
 
@@ -63,7 +65,7 @@ if ($Uninstall) {
 			& reg.exe delete $regPath /f /reg:64 | Out-Null
 			if ($LASTEXITCODE -ne 0) { throw "falha ao remover $regPath" }
 		}
-		foreach ($file in $files) {
+		foreach ($file in $files + $obsolete) {
 			$path = Join-Path $Target $file
 			if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
 		}
@@ -80,12 +82,14 @@ $changedFiles = @($files | Where-Object {
 	-not (Test-Path -LiteralPath $destination -PathType Leaf) -or
 		(Get-FileHash -LiteralPath $destination).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Source $_)).Hash
 })
+$oldFiles = @($obsolete | Where-Object { Test-Path -LiteralPath (Join-Path $Target $_) -PathType Leaf })
 $replaceFiles = {
 	foreach ($file in $changedFiles) {
 		Copy-Item -LiteralPath (Join-Path $Source $file) -Destination (Join-Path $Target $file) -Force
 	}
+	foreach ($file in $oldFiles) { Remove-Item -LiteralPath (Join-Path $Target $file) -Force }
 }
-if ($changedFiles.Count -gt 0 -and (Test-Path -LiteralPath "$Target\$dll")) {
+if (($changedFiles.Count + $oldFiles.Count) -gt 0 -and (Test-Path -LiteralPath "$Target\$dll")) {
 	Invoke-WithAudioStopped $replaceFiles
 } else {
 	& $replaceFiles

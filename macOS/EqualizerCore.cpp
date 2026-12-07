@@ -14,10 +14,12 @@
 namespace opus {
 namespace {
 constexpr std::array<double, 5> identity{1, 0, 0, 0, 0};
-constexpr std::array<BiQuad::Type, 10> filterTypes{
-    BiQuad::PEAKING, BiQuad::LOW_PASS, BiQuad::HIGH_PASS, BiQuad::BAND_PASS,
-    BiQuad::LOW_SHELF, BiQuad::HIGH_SHELF, BiQuad::NOTCH, BiQuad::ALL_PASS,
-    BiQuad::LOW_SHELF, BiQuad::HIGH_SHELF
+// The filter types of a .peace preset, in the order of its "Filter" values:
+// PK, LPQ, HPQ, BP, LS, HS, NO, AP, LSC (slope in dB), HSC (slope in dB).
+constexpr std::array<Shape, 10> filterShapes{
+    Shape::Peak, Shape::LowPass, Shape::HighPass, Shape::BandPass,
+    Shape::LowShelf, Shape::HighShelf, Shape::Notch, Shape::AllPass,
+    Shape::LowShelf, Shape::HighShelf
 };
 
 std::string_view trimmed(std::string_view text)
@@ -59,16 +61,28 @@ bool indexed(std::string_view name, std::string_view prefix)
 std::array<double, 5> coefficients(const Band& band, double rate)
 {
     if (!band.enabled || band.frequency >= rate * 0.5 || band.filter < 0 ||
-        band.filter >= static_cast<int>(filterTypes.size()))
+        band.filter >= static_cast<int>(filterShapes.size()))
         return identity;
-    const auto type = filterTypes[band.filter];
-    if (band.gain == 0 && (type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF))
+    FilterSpec spec;
+    spec.shape = filterShapes[band.filter];
+    spec.frequency = band.frequency;
+    spec.gain = hasGain(spec.shape) ? band.gain : 0;
+    if (hasGain(spec.shape) && band.gain == 0)
         return identity;
-    const bool shelf = type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF;
-    const BiQuad filter(type, band.gain, band.frequency, rate, shelf ? 0.9 : band.quality, shelf);
-    auto result = identity;
-    filter.getCoefficients(result.data());
-    return result;
+    // Same values the Windows engine reads from the text the interface writes.
+    if (spec.shape == Shape::LowShelf || spec.shape == Shape::HighShelf) {
+        const bool slope = band.filter >= 8 && band.quality != 0;
+        spec.widthKind = Width::Slope;
+        spec.width = slope ? band.quality / 12 : 0.9;
+    } else if (band.quality != 0) {
+        spec.width = band.quality;
+    } else if (spec.shape == Shape::Peak || spec.shape == Shape::AllPass) {
+        return identity;
+    } else {
+        spec.width = spec.shape == Shape::Notch ? 30 : 0.7071067811865476;
+    }
+    const Coefficients c = design(spec, rate);
+    return {c.b0, c.b1, c.b2, c.a1, c.a2};
 }
 
 // Every filter of a preset: the bands, then the bass and treble shelves.
@@ -206,7 +220,7 @@ Preset readPeacePreset(std::string_view text)
         if (band.frequency == 0)
             continue;
         const auto type = get("filters/filter" + suffix, 0);
-        if (type < 0 || type >= filterTypes.size() || std::floor(type) != type)
+        if (type < 0 || type >= filterShapes.size() || std::floor(type) != type)
             unsupported();
         band.filter = static_cast<int>(type);
         band.enabled = get("disabled/disabled" + suffix, 0) == 0;
@@ -300,15 +314,16 @@ void Equalizer::beginBlock()
                     band.filters = {};
                 band.active = active;
                 band.coefficients = next[i];
+                const Coefficients c{next[i][0], next[i][1], next[i][2], next[i][3], next[i][4]};
                 for (auto& filter : band.filters)
-                    filter.setCoefficients(next[i].data() + 1, next[i][0]);
+                    filter.setCoefficients(c);
             }
         }
     }
     for (auto& band : bands)
         if (band.active)
             for (auto& filter : band.filters)
-                filter.removeDenormals();
+                filter.settle();
 }
 
 Frame Equalizer::process(Frame sample)

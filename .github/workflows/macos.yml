@@ -26,8 +26,12 @@ jobs:
       - name: Testes do núcleo
         run: |
           xcrun clang++ -std=c++20 -O2 -Wall -Wextra \
-            macOS/CoreTests.cpp macOS/EqualizerCore.cpp filters/BiQuad.cpp \
+            macOS/CoreTests.cpp macOS/EqualizerCore.cpp OpusEngine/OpusDsp.cpp \
             -o "$RUNNER_TEMP/core-tests"
+          xcrun clang++ -std=c++17 -O2 -Wall -Wextra \
+            OpusEngine/Tests/EngineTests.cpp OpusEngine/OpusDsp.cpp OpusEngine/OpusConfig.cpp OpusEngine/OpusProcessor.cpp \
+            -o "$RUNNER_TEMP/engine-tests"
+          "$RUNNER_TEMP/engine-tests"
           cd PeaceFrontend/Peace/Configurations
           "$RUNNER_TEMP/core-tests" "Bass Boost.peace" Classic.peace Dance.peace Rock.peace Vocal.peace
 

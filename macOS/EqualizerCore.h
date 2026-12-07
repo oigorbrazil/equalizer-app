@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../filters/BiQuad.h"
+#include "../OpusEngine/OpusDsp.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -55,7 +55,7 @@ private:
     static constexpr std::size_t slots = maxBands + 2;   // the bands, then the bass and treble shelves
     struct BandState {
         std::array<double, 5> coefficients{1, 0, 0, 0, 0};
-        std::array<BiQuad, 2> filters;
+        std::array<Section, 2> filters;
         bool active = false;
     };
 

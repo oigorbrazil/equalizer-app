@@ -73,11 +73,6 @@ VIAddVersionKey "LegalCopyright" "System Sound contributors"
     File "${PROJECT_ROOT}\Engine\Install-OpusEngine.ps1"
     File "${ENGINE_FILES}\EqualizerOpusAPO.dll"
     File "${ENGINE_FILES}\OpusDevice.exe"
-    File "${ENGINE_FILES}\sndfile.dll"
-    File "${ENGINE_FILES}\fftw3f.dll"
-    File "${ENGINE_FILES}\msvcp140.dll"
-    File "${ENGINE_FILES}\vcruntime140.dll"
-    File "${ENGINE_FILES}\vcruntime140_1.dll"
 
     ${DisableX64FSRedirection}
     nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\Install-OpusEngine.ps1" -Source "$PLUGINSDIR" -Target "$INSTDIR"'
