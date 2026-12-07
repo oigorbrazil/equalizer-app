@@ -468,7 +468,6 @@ Global $DrawPreAmp,$DrawSliders,$SliderPrevious = -1,$SliderToMove,$SliderLeft,$
 Global $CurrentSpeaker = 0,$WriteRefresh = False,$NoChange,$PreAmp,$PreAmpSlider,$Muted,$VolumeMute,$Balance,$BalanceSlider,$Bass,$BassSlider,$Treble,$TrebleSlider,$dBSlidersMax,$Quality,$dBValue,$ProgramMode,$ShowProgramMode,$VolumeShow,$Volume,$VolumeX,$VolumeY,$VolumeWidth,$VolumeHeight,$GUIIcon
 Global $OpusPresetPicker = 0,$OpusChannelPicker = 0,$OpusInputs[256],$OpusInputCount = 0
 Global $OpusBand = -1,$OpusBandTitle = 0,$OpusBandFilter = 0,$OpusBandLabels[0]
-Global $OpusMenuItems[0][2],$OpusMenuFrameWindow = 0
 Global $GUIAddConfiguration,$AddConfigurationShow = False,$AddConfigurations,$Configurations,$ConfigurationsForAlways,$ConfigurationsForHotkeys,$ConfigurationsForProcess,$ConfigurationsForDevice,$SelectedConfiguration,$CopySpeaker = False,$CopySpeakerSliders[1][1],$InstallConfigurations,$HideNonDeletables,$Anticlipping,$UIConfiguration[5]
 Global $Automation,$GUIAutomation = -1,$AutomationControlsPreviousTab,$AutomationButtonOff,$AutomationButtonOn,$AutomationButtonWorking,$AutomationHideMessage,$AutomationDeleteWarning,$AutomationSimpleMode,$AutomationSameConfiguration,$AutomationShowProcessID,$AutomationShowAllProcesses,$AutomationShowDeviceIDs
 Global $AutomationControls = [[-1,0,False,True,-1,False]],$AutomationTab1,$AutomationTab2,$AutomationTab3,$AutomationTab4,$AutomationTab5,$RestartedByAutomation = False,$AutomationTimer,$AutomationProcessTimer,$AutomationHelpButton,$AutomationCloseButton
@@ -18189,9 +18188,6 @@ EndFunc
 Func WM_DRAWITEM($hWnd,$iMsg,$wParam,$lParam)
 	Local $tDrawItem = DllStructCreate($tagDRAWITEMSTRUCT,$lParam)
 
-	If $hWnd = $GUI And DllStructGetData($tDrawItem,1) = 1 And UBound($OpusMenuItems) Then
-		Return OpusDrawMenuItem($tDrawItem)
-	EndIf
 	If $hWnd = $GUI And DllStructGetData($tDrawItem,1) = 3 Then Return OpusDrawComboItem($tDrawItem)	; ODT_COMBOBOX
 	If DllStructGetData($tDrawItem,1) <> 4 Then	Return $GUI_RUNDEFMSG	; no ODT_BUTTON -> no draw button
 	For $dBSlider = 0 To $dBSlidersMax-1
@@ -28907,109 +28903,111 @@ Func OpusPopup($Button, Const ByRef $Actions)			; dark popup menu below a contro
 	Return OpusPopupAt(DllStructGetData($Rect,"Left"),DllStructGetData($Rect,"Bottom"),$Actions)
 EndFunc
 
-Func OpusPopupAt($X,$Y, Const ByRef $Actions)			; dark popup menu at a screen point; returns the chosen action ID or 0
+Func OpusPopupAt($X,$Y, Const ByRef $Actions)			; popup menu at a screen point; returns the chosen action ID or 0
+	If $Skin <> $OpusGlassSkin Or $VisualImpaired Or $SkinButtons Then Return OpusNativePopupAt($X,$Y,$Actions)
+	Local $Count = 0,$Index
+	For $Index = 0 To UBound($Actions)-1
+		If $Actions[$Index][0] And $Actions[$Index][1] <> "" Then $Count += 1
+	Next
+	If $Count = 0 Then Return 0
+	; a borderless window of its own: no Windows menu frame to fight with
+	Local Const $Pad = 5,$ItemHeight = 28,$Indent = "    "
+	Local $Rows = Min($Count,Max(1,Floor((@DesktopHeight-60-2*$Pad)/$ItemHeight)))	; long lists continue in more columns
+	Local $Columns = Ceiling($Count/$Rows)
+	Local $Owner = WinGetHandle("[ACTIVE]"),$Ids[$Count],$Labels[$Count],$Item = 0,$Width = 150
+	Local $Popup = GUICreate("",$Width,$Rows*$ItemHeight+2*$Pad,$X,$Y,$WS_POPUP,BitOR($WS_EX_TOOLWINDOW,$WS_EX_TOPMOST),$GUI)
+	GUISetBkColor($SkinBoxColor,$Popup)
+	GUISetFont(9.5,$FW_NORMAL,0,"Segoe UI",$Popup)
+	DllCall("dwmapi.dll","long","DwmSetWindowAttribute","hwnd",$Popup,"dword",33,"dword*",3,"dword",4)	; Windows 11: small rounded corners
+	DllCall("dwmapi.dll","long","DwmSetWindowAttribute","hwnd",$Popup,"dword",34,"dword*",ColorRGBtoBGR(0x333333),"dword",4)	; Windows 11: thin dark edge
+	For $Index = 0 To UBound($Actions)-1
+		If Not $Actions[$Index][0] Or $Actions[$Index][1] = "" Then ContinueLoop
+		$Ids[$Item] = $Actions[$Index][0]
+		$Labels[$Item] = GUICtrlCreateLabel($Indent & $Actions[$Index][1],$Pad,$Pad+Mod($Item,$Rows)*$ItemHeight,$Width,$ItemHeight,BitOR($SS_CENTERIMAGE,$SS_NOPREFIX))
+		GUICtrlSetColor(-1,$SkinTextColor)
+		GUICtrlSetBkColor(-1,$SkinBoxColor)
+		$Width = Max($Width,OpusTextWidth($Labels[$Item],$Indent & $Actions[$Index][1] & $Indent))
+		$Item += 1
+	Next
+	Local $Height = $Rows*$ItemHeight+2*$Pad,$Total = $Columns*$Width+2*$Pad
+	If $Y+$Height > @DesktopHeight-40 Then $Y = Max(0,Min($Y-$Height-30,@DesktopHeight-40-$Height))	; no room below: open upwards
+	If $X+$Total > @DesktopWidth Then $X = Max(0,@DesktopWidth-$Total)
+	WinMove($Popup,"",$X,$Y,$Total,$Height)
+	For $Item = 0 To $Count-1
+		GUICtrlSetPos($Labels[$Item],$Pad+Floor($Item/$Rows)*$Width,$Pad+Mod($Item,$Rows)*$ItemHeight,$Width,$ItemHeight)
+	Next
+	Local $KeyUp = GUICtrlCreateDummy(),$KeyDown = GUICtrlCreateDummy(),$KeyEnter = GUICtrlCreateDummy()
+	Local $Keys[3][2] = [["{UP}",$KeyUp],["{DOWN}",$KeyDown],["{ENTER}",$KeyEnter]]
+	GUISetAccelerators($Keys,$Popup)
+	Local $Escape = Opt("GUICloseOnESC",1)
+	GUISetState(@SW_SHOW,$Popup)
+	Local $Choice = 0,$Hover = -1,$Over,$Message,$Cursor,$LastX = -1,$LastY = -1,$Mouse
+	While WinActive($Popup)								; a click elsewhere or another window closes the menu
+		$Message = GUIGetMsg(1)
+		$Over = $Hover
+		If $Message[1] = $Popup Then
+			Switch $Message[0]
+				Case $GUI_EVENT_CLOSE
+					ExitLoop
+				Case $KeyUp
+					$Over = $Hover <= 0 ? $Count-1 : $Hover-1
+				Case $KeyDown
+					$Over = $Hover >= $Count-1 ? 0 : $Hover+1
+				Case $KeyEnter
+					If $Hover >= 0 Then $Choice = $Ids[$Hover]
+					If $Hover >= 0 Then ExitLoop
+				Case Else
+					For $Item = 0 To $Count-1
+						If $Message[0] = $Labels[$Item] Then
+							$Choice = $Ids[$Item]
+							ExitLoop 2
+						EndIf
+					Next
+			EndSwitch
+		EndIf
+		$Mouse = MouseGetPos()
+		If $Mouse[0] <> $LastX Or $Mouse[1] <> $LastY Then	; the mouse moved: it picks the highlighted item
+			$LastX = $Mouse[0]
+			$LastY = $Mouse[1]
+			$Cursor = GUIGetCursorInfo($Popup)
+			$Over = -1
+			If IsArray($Cursor) Then
+				For $Item = 0 To $Count-1
+					If $Cursor[4] = $Labels[$Item] Then $Over = $Item
+				Next
+			EndIf
+		EndIf
+		If $Over <> $Hover Then
+			If $Hover >= 0 Then GUICtrlSetBkColor($Labels[$Hover],$SkinBoxColor)
+			If $Over >= 0 Then GUICtrlSetBkColor($Labels[$Over],$OpusSelectColor)
+			$Hover = $Over
+		EndIf
+	WEnd
+	Opt("GUICloseOnESC",$Escape)
+	GUIDelete($Popup)
+	If $Owner And WinExists($Owner) Then WinActivate($Owner)
+	Return $Choice
+EndFunc
+
+Func OpusTextWidth($Control,$Text)						; width of a text in the font of a control
+	Local $Handle = GUICtrlGetHandle($Control)
+	Local $DC = _WinAPI_GetDC($Handle)
+	Local $OldFont = _WinAPI_SelectObject($DC,_SendMessage($Handle,$WM_GETFONT))
+	Local $Size = _WinAPI_GetTextExtentPoint32($DC,$Text)
+	_WinAPI_SelectObject($DC,$OldFont)
+	_WinAPI_ReleaseDC($Handle,$DC)
+	Return DllStructGetData($Size,1)
+EndFunc
+
+Func OpusNativePopupAt($X,$Y, Const ByRef $Actions)		; Windows menu for the classic skins and visual impairment
 	Local $Menu = _GUICtrlMenu_CreatePopup()
-	Local $Dark = $Skin = $OpusGlassSkin And Not $VisualImpaired And Not $SkinButtons
-	If $Dark Then
-		$OpusMenuItems = $Actions
-		GUIRegisterMsg($WM_MEASUREITEM,"OpusMeasureMenu")
-		GUIRegisterMsg($WM_ENTERIDLE,"OpusMenuIdle")		; the menu window exists now: paint its frame dark
-	EndIf
-	Local $Item = 0
 	For $Index = 0 To UBound($Actions)-1
 		If Not $Actions[$Index][0] Or $Actions[$Index][1] = "" Then ContinueLoop
 		_GUICtrlMenu_AddMenuItem($Menu,$Actions[$Index][1],$Actions[$Index][0])
-		If $Dark Then
-			_GUICtrlMenu_SetItemData($Menu,$Item,$Index)
-			_GUICtrlMenu_SetItemType($Menu,$Item,$MFT_OWNERDRAW)
-		EndIf
-		$Item += 1
 	Next
-	Local $Selection = _GUICtrlMenu_TrackPopupMenu($Menu,$GUI,$X,$Y,1,1,2)	; notifications on: WM_ENTERIDLE gives the menu window
+	Local $Selection = _GUICtrlMenu_TrackPopupMenu($Menu,$GUI,$X,$Y,1,1,2)
 	_GUICtrlMenu_DestroyMenu($Menu)
-	If $Dark Then
-		GUIRegisterMsg($WM_MEASUREITEM,"")
-		GUIRegisterMsg($WM_ENTERIDLE,"")
-		$OpusMenuFrameWindow = 0
-		ReDim $OpusMenuItems[0][2]
-	EndIf
 	Return $Selection
-EndFunc
-
-Func OpusMenuIdle($Handle,$Message,$Source,$MenuWindow)	; WM_ENTERIDLE of an open menu (after every repaint): paint its frame dark
-	If $Handle <> $GUI Or $Source <> 2 Or $MenuWindow = 0 Then Return $GUI_RUNDEFMSG	; MSGF_MENU
-	Local $Window = HWnd($MenuWindow)
-	If $Window <> $OpusMenuFrameWindow Then
-		$OpusMenuFrameWindow = $Window
-		DllCall("dwmapi.dll","long","DwmSetWindowAttribute","hwnd",$Window,"dword",34,"dword*",ColorRGBtoBGR(0x333333),"dword",4)	; Windows 11 border
-	EndIf
-	OpusMenuPaintFrame($Window)
-	Return $GUI_RUNDEFMSG
-EndFunc
-
-Func OpusMenuPaintFrame($Window)
-	Local $Outer = _WinAPI_GetWindowRect($Window),$Inner = _WinAPI_GetClientRect($Window)
-	Local $Origin = DllStructCreate($tagPOINT)
-	_WinAPI_ClientToScreen($Window,$Origin)
-	Local $Width = DllStructGetData($Outer,"Right")-DllStructGetData($Outer,"Left"),$Height = DllStructGetData($Outer,"Bottom")-DllStructGetData($Outer,"Top")
-	Local $Left = DllStructGetData($Origin,"X")-DllStructGetData($Outer,"Left"),$Top = DllStructGetData($Origin,"Y")-DllStructGetData($Outer,"Top")
-	Local $Right = $Left+DllStructGetData($Inner,"Right"),$Bottom = $Top+DllStructGetData($Inner,"Bottom")
-	Local $DC = _WinAPI_GetWindowDC($Window)
-	Local $Fill = _WinAPI_CreateSolidBrush(ColorRGBtoBGR($SkinBoxColor)),$Line = _WinAPI_CreateSolidBrush(ColorRGBtoBGR(0x333333))
-	Local $Strips[4][4] = [[0,0,$Width,$Top],[0,$Bottom,$Width,$Height],[0,$Top,$Left,$Bottom],[$Right,$Top,$Width,$Bottom]]
-	For $Index = 0 To 3
-		_WinAPI_FillRect($DC,OpusRect($Strips[$Index][0],$Strips[$Index][1],$Strips[$Index][2],$Strips[$Index][3]),$Fill)
-	Next
-	_WinAPI_FrameRect($DC,OpusRect(0,0,$Width,$Height),$Line)
-	_WinAPI_DeleteObject($Line)
-	_WinAPI_DeleteObject($Fill)
-	_WinAPI_ReleaseDC($Window,$DC)
-EndFunc
-
-Func OpusRect($Left,$Top,$Right,$Bottom)
-	Local $Rect = DllStructCreate($tagRECT)
-	DllStructSetData($Rect,"Left",$Left)
-	DllStructSetData($Rect,"Top",$Top)
-	DllStructSetData($Rect,"Right",$Right)
-	DllStructSetData($Rect,"Bottom",$Bottom)
-	Return $Rect
-EndFunc
-
-Func OpusMeasureMenu($Handle,$Message,$ControlID,$Data)
-	If $Handle <> $GUI Then Return $GUI_RUNDEFMSG
-	Local $Item = DllStructCreate("uint Type;uint ControlID;uint ID;uint Width;uint Height;ulong_ptr Data",$Data)
-	If DllStructGetData($Item,"Type") <> 1 Then Return $GUI_RUNDEFMSG
-	Local $Caption = $OpusMenuItems[DllStructGetData($Item,"Data")][1]
-	Local $DC = _WinAPI_GetDC($Handle)
-	Local $OldFont = _WinAPI_SelectObject($DC,_WinAPI_GetStockObject($DEFAULT_GUI_FONT))
-	Local $Size = _WinAPI_GetTextExtentPoint32($DC,$Caption)
-	_WinAPI_SelectObject($DC,$OldFont)
-	_WinAPI_ReleaseDC($Handle,$DC)
-	DllStructSetData($Item,"Width",DllStructGetData($Size,1)+28)
-	DllStructSetData($Item,"Height",DllStructGetData($Size,2)+8)
-	Return 1
-EndFunc
-
-Func OpusDrawMenuItem(ByRef $Item)
-	Local $Caption = $OpusMenuItems[DllStructGetData($Item,9)][1]
-	Local $DC = DllStructGetData($Item,7)
-	Local $Selected = BitAND(DllStructGetData($Item,5),1)
-	Local $Rect = DllStructCreate($tagRECT)
-	For $Edge = 1 To 4
-		DllStructSetData($Rect,$Edge,DllStructGetData($Item,8,$Edge))
-	Next
-	Local $Brush = _WinAPI_CreateSolidBrush(ColorRGBtoBGR($Selected ? $OpusSelectColor : $SkinBoxColor))
-	_WinAPI_FillRect($DC,$Rect,$Brush)
-	_WinAPI_DeleteObject($Brush)
-	DllStructSetData($Rect,"Left",DllStructGetData($Rect,"Left")+14)
-	Local $Font = _WinAPI_SelectObject($DC,_WinAPI_GetStockObject($DEFAULT_GUI_FONT))
-	Local $TextColor = _WinAPI_SetTextColor($DC,ColorRGBtoBGR($SkinTextColor))
-	Local $BackgroundMode = _WinAPI_SetBkMode($DC,$TRANSPARENT)
-	_WinAPI_DrawText($DC,$Caption,$Rect,BitOR($DT_SINGLELINE,$DT_VCENTER,$DT_NOPREFIX))
-	_WinAPI_SetBkMode($DC,$BackgroundMode)
-	_WinAPI_SetTextColor($DC,$TextColor)
-	_WinAPI_SelectObject($DC,$Font)
-	Return 1
 EndFunc
 
 Func SetConfiguration()									; set equalizer APO and GUI to configuration
