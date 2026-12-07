@@ -396,4 +396,52 @@ Frame AudioQueue::pull()
     readIndex.store(read + advance, std::memory_order_release);
     return value;
 }
+
+void SpectrumMeter::reset(double sampleRate)
+{
+    constexpr std::array<double, bandCount> centers{31.25, 62.5, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    for (std::size_t band = 0; band < bandCount; ++band) {
+        const double frequency = std::min(centers[band], sampleRate * 0.45);
+        const double w = 2 * std::numbers::pi * frequency / sampleRate, alpha = std::sin(w) / (2 * 1.4), a0 = 1 + alpha;
+        filters[band] = {alpha / a0, -alpha / a0, -2 * std::cos(w) / a0, (1 - alpha) / a0};
+        energy[band] = 0;
+        values[band].store(0, std::memory_order_relaxed);
+    }
+    counted = 0;
+    window = std::max(1u, static_cast<unsigned>(sampleRate / 40));    // 25 ms per reading
+}
+
+void SpectrumMeter::push(Frame frame)
+{
+    const double sample = 0.5 * (frame.left + frame.right);
+    for (std::size_t band = 0; band < bandCount; ++band) {
+        auto& f = filters[band];
+        const double y = f.b0 * sample + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2;
+        f.x2 = f.x1;
+        f.x1 = sample;
+        f.y2 = f.y1;
+        f.y1 = y;
+        energy[band] += y * y;
+    }
+    if (++counted < window)
+        return;
+    for (std::size_t band = 0; band < bandCount; ++band) {
+        const double rms = std::sqrt(energy[band] / counted);
+        const double db = rms > 1e-9 ? 20 * std::log10(rms * 2.8) : -120;
+        const float value = static_cast<float>(std::clamp((db + 42) / 42, 0.0, 1.0));
+        const float previous = values[band].load(std::memory_order_relaxed);
+        values[band].store(value > previous ? previous + (value - previous) * 0.6f : previous * 0.82f + value * 0.18f,
+            std::memory_order_relaxed);
+        energy[band] = 0;
+    }
+    counted = 0;
+}
+
+std::array<float, SpectrumMeter::bandCount> SpectrumMeter::levels() const
+{
+    std::array<float, bandCount> result{};
+    for (std::size_t band = 0; band < bandCount; ++band)
+        result[band] = values[band].load(std::memory_order_relaxed);
+    return result;
+}
 }

@@ -140,7 +140,17 @@ int main(int argc, char** argv)
         for (int i = 0; i < 400; ++i)
             queue.pull();
         require(queue.pull().left == 0, "Underrun must render silence");
-        std::cout << "Equalizer, Peace presets and stereo queue passed.\n";
+
+        opus::SpectrumMeter meter;                 // a 1 kHz tone lights the 1 kHz band most
+        meter.reset(48000);
+        for (unsigned i = 0; i < 48000; ++i) {
+            const float signal = static_cast<float>(0.5 * std::sin(i * 1000 * 2 * std::numbers::pi / 48000));
+            meter.push({signal, signal});
+        }
+        const auto levels = meter.levels();
+        require(std::max_element(levels.begin(), levels.end()) - levels.begin() == 5, "The spectrum meter missed the 1 kHz band");
+        require(levels[5] > 0.9f && levels[0] < 0.35f, "The spectrum meter levels were out of range");
+        std::cout << "Equalizer, Peace presets, stereo queue and spectrum meter passed.\n";
     } catch (const std::exception& failure) {
         std::cerr << failure.what() << '\n';
         return 1;

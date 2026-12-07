@@ -16,6 +16,7 @@ public:
     bool formatChanged() const { return invalidBuffer.load(std::memory_order_relaxed); }
     bool running() const { return captureStarted; }
     std::string outputName() const;
+    std::array<float, SpectrumMeter::bandCount> spectrum() const { return captureStarted ? meter.levels() : std::array<float, SpectrumMeter::bandCount>{}; }
 
     SystemAudio() = default;
     SystemAudio(const SystemAudio&) = delete;
@@ -38,6 +39,7 @@ private:
     bool captureStarted = false;
     AudioQueue queue;
     Equalizer equalizer;
+    SpectrumMeter meter;     // what is played, after the equalizer
     std::atomic<unsigned> captureCount{0};
     std::atomic<bool> invalidBuffer{false};
 };

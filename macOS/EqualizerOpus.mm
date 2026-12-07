@@ -12,7 +12,7 @@
 
 // System Sound for macOS. The window is the same drawn simple mode as on Windows
 // (PeaceFrontend/Peace/OpusFx.au3): preset and output row, response curve,
-// response visualizer and the band editor with the Peace fields of each band
+// visualizer of what is playing and the band editor with the Peace fields of each band
 // (frequency, gain, quality and filter type). Profiles live in ~/Documents/System Sound.
 
 namespace {
@@ -286,6 +286,7 @@ NSArray<NSDictionary<NSString*, NSString*>*>* outputDevices()
 @property(nonatomic, copy) NSString* status;
 @property(nonatomic) BOOL statusError;
 @property(nonatomic, copy) NSString* output;
+- (BOOL)pushSpectrum:(const std::array<float, opus::SpectrumMeter::bandCount>&)levels;
 @end
 
 @implementation SSFxView {
@@ -293,6 +294,7 @@ NSArray<NSDictionary<NSString*, NSString*>*>* outputDevices()
     std::size_t _index;
     CGFloat _startY;
     double _startValue;
+    std::array<float, opus::SpectrumMeter::bandCount * 10> _graph;   // visualizer bars, ten per band
     NSTextField* _editor;  // value typed in a field row
     int _editRow;          // 0 frequency, 1 gain, 2 quality
     std::size_t _editBand;
@@ -339,13 +341,21 @@ NSArray<NSDictionary<NSString*, NSString*>*>* outputDevices()
 
 - (BOOL)live:(std::size_t)band { return _preset->bands[band].enabled && [self hasGain:band]; }
 
-// Visible range of the visualizer (the band sliders always show +/- 30 dB).
-- (double)range
+// One visualizer frame, as in FxSound: each level enters at the center of its group of ten bars and
+// moves outwards. Returns whether the bars changed.
+- (BOOL)pushSpectrum:(const std::array<float, opus::SpectrumMeter::bandCount>&)levels
 {
-    double peak = 0;
-    for (const auto& band : _preset->bands)
-        peak = std::max(peak, std::abs(band.gain));
-    return peak <= 12 ? 12 : (peak <= 24 ? 24 : 30);
+    const auto before = _graph;
+    constexpr std::size_t bars = 10;
+    for (std::size_t band = 0; band < levels.size(); ++band) {
+        const std::size_t first = band * bars;
+        for (std::size_t bar = 0; bar < bars / 2; ++bar) {
+            _graph[first + bar] = _graph[first + bar + 1];
+            _graph[first + bars - 1 - bar] = _graph[first + bar + 1];
+        }
+        _graph[first + bars / 2] = levels[band] >= 0 && levels[band] <= 1 ? levels[band] : 0;
+    }
+    return before != _graph;
 }
 
 - (BOOL)setGain:(std::size_t)band value:(double)value
@@ -678,28 +688,25 @@ NSArray<NSDictionary<NSString*, NSString*>*>* outputDevices()
     roundRect(deviceRect, 6, boxColor);
     drawText(_output.length ? _output : @"Saída padrão do sistema", NSInsetRect(deviceRect, 14, 0), 13, NSFontWeightRegular, 0xE4E4E4, NSTextAlignmentLeft);
 
-    // visualizer: 4 pt bars of the response, up for a boost and down for a cut; a dashed line when flat
+    // visualizer: what is playing, 100 bars of 4 pt centered on the middle, 100 pt at full level; a dashed line in silence
     roundRect(curveRect, 8, panelColor);
-    const double range = self.range;
-    const CGFloat curveMid = NSMidY(curveRect), curveHalf = NSHeight(curveRect) / 2 - 12;
-    const int bars = 96;
-    const auto gains = opus::responseCurve(*_preset, 48000, bars);
+    const CGFloat curveMid = NSMidY(curveRect);
     NSColor* strong = gray(accent);
     NSColor* light = [strong blendedColorWithFraction:0.45 ofColor:NSColor.whiteColor];
     NSGradient* up = [[NSGradient alloc] initWithStartingColor:strong endingColor:light];
     NSGradient* down = [[NSGradient alloc] initWithStartingColor:light endingColor:strong];
-    const CGFloat barStep = (NSWidth(curveRect) - 40) / (bars - 1);
-    for (int bar = 0; bar < bars; ++bar) {
-        const CGFloat x = NSMinX(curveRect) + 20 + bar * barStep - 2;
-        const CGFloat height = std::max<CGFloat>(1.5, std::clamp(std::abs(gains[bar]) / range, 0.0, 1.0) * curveHalf);
-        const NSRect rect = gains[bar] >= 0 ? NSMakeRect(x, curveMid - height, 4, height) : NSMakeRect(x, curveMid, 4, height);
+    CGFloat barX = NSMinX(curveRect) + 27;
+    for (const float level : _graph) {
+        const CGFloat height = std::max<CGFloat>(1, level * 100);
         [NSGraphicsContext.currentContext saveGraphicsState];
-        NSRectClip(rect);
-        if (gains[bar] >= 0)
-            [up drawFromPoint:NSMakePoint(0, curveMid - curveHalf) toPoint:NSMakePoint(0, curveMid + 1) options:0];
-        else
-            [down drawFromPoint:NSMakePoint(0, curveMid - 1) toPoint:NSMakePoint(0, curveMid + curveHalf) options:0];
+        NSRectClip(NSMakeRect(barX, curveMid - height / 2, 4, height / 2));
+        [up drawFromPoint:NSMakePoint(0, curveMid - 50) toPoint:NSMakePoint(0, curveMid) options:0];
         [NSGraphicsContext.currentContext restoreGraphicsState];
+        [NSGraphicsContext.currentContext saveGraphicsState];
+        NSRectClip(NSMakeRect(barX, curveMid, 4, height / 2));
+        [down drawFromPoint:NSMakePoint(0, curveMid) toPoint:NSMakePoint(0, curveMid + 50) options:0];
+        [NSGraphicsContext.currentContext restoreGraphicsState];
+        barX += 9.1;
     }
 
     // band editor: a gain scale, dashed slider tracks, a thin line through the thumbs with a fading fill, then the band fields
@@ -893,6 +900,7 @@ const CGFloat settingsWidth = 680, settingsHeight = 540, settingsPageX = 196;
     NSWindow* _settings;
     SSSettingsView* _settingsView;
     NSString* _outputUID;      // default output followed for the per-device profiles
+    NSTimer* _visualizer;      // 30 frames a second of the visualizer
 }
 
 #pragma mark - Profiles
@@ -1084,6 +1092,7 @@ const CGFloat settingsWidth = 680, settingsHeight = 540, settingsPageX = 196;
     [self refreshPresets];
     [self updateAudioStatus];
     _timer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(poll:) userInfo:nil repeats:YES];
+    _visualizer = [NSTimer scheduledTimerWithTimeInterval:1.0 / 30 target:self selector:@selector(visualize:) userInfo:nil repeats:YES];
     [_window makeKeyAndOrderFront:nil];
     [NSApp activate];
     _outputUID = defaultOutputUID();
@@ -1521,6 +1530,15 @@ const CGFloat settingsWidth = 680, settingsHeight = 540, settingsPageX = 196;
     }
 }
 
+- (void)visualize:(NSTimer*)timer
+{
+    (void)timer;
+    if (!_window.visible || _window.miniaturized)
+        return;
+    if ([_view pushSpectrum:_audio.spectrum()])
+        [_view setNeedsDisplayInRect:curveRect];
+}
+
 - (void)poll:(NSTimer*)timer
 {
     (void)timer;
@@ -1685,6 +1703,7 @@ const CGFloat settingsWidth = 680, settingsHeight = 540, settingsPageX = 196;
 {
     (void)notification;
     [_timer invalidate];
+    [_visualizer invalidate];
     _audio.stop();
 }
 @end

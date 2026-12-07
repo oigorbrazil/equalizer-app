@@ -85,4 +85,25 @@ private:
     unsigned target = 512;
     bool primed = false;
 };
+
+// Levels of what is playing for the visualizer: ten octave bands from 31 Hz to 16 kHz, each 0..1
+// for -42 dB to 0 dB (a full-scale sine in the band), with a fast rise and a slow fall.
+// push runs on the audio thread; levels may be read from any thread.
+class SpectrumMeter {
+public:
+    static constexpr std::size_t bandCount = 10;
+    void reset(double sampleRate);
+    void push(Frame frame);
+    std::array<float, bandCount> levels() const;
+
+private:
+    struct BandPass {
+        double b0 = 0, b2 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    };
+    std::array<BandPass, bandCount> filters{};
+    std::array<double, bandCount> energy{};
+    std::array<std::atomic<float>, bandCount> values{};
+    unsigned counted = 0;
+    unsigned window = 1200;
+};
 }

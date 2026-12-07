@@ -129,6 +129,7 @@ void SystemAudio::start(const Preset& preset)
         readProperty(captureDevice, kAudioDevicePropertyBufferFrameSize, inputBlock);
         readProperty(outputDevice, kAudioDevicePropertyBufferFrameSize, outputBlock);
         queue.reset(inputRate, outputRate, inputBlock, outputBlock);
+        meter.reset(outputRate);
         equalizer.reset();
         configure(preset);
         captureCount.store(0, std::memory_order_relaxed);
@@ -249,6 +250,7 @@ OSStatus SystemAudio::render(void* context, AudioUnitRenderActionFlags*, const A
         const auto frame = self.queue.pull();
         samples[2 * i] = frame.left;
         samples[2 * i + 1] = frame.right;
+        self.meter.push(frame);
     }
     return noErr;
 }
