@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <complex>
 #include <iomanip>
+#include <numbers>
 #include <locale>
 #include <sstream>
 #include <stdexcept>
@@ -67,6 +69,40 @@ std::array<double, 5> coefficients(const Band& band, double rate)
     auto result = identity;
     filter.getCoefficients(result.data());
     return result;
+}
+
+// Highest gain (linear) of all bands combined, sampled across the audible range.
+// Boosts in neighbouring bands add up, so this is measured rather than taken
+// from the largest slider.
+double peakGain(const std::array<std::array<double, 5>, maxBands>& targets, double rate)
+{
+    constexpr int points = 480;
+    const double low = 10, high = std::min(20000.0, rate * 0.49);
+    double peak = 0;
+    for (int p = 0; p < points; ++p) {
+        const double frequency = low * std::pow(high / low, p / double(points - 1));
+        const auto z = std::polar(1.0, -2 * std::numbers::pi * frequency / rate);
+        double gain = 1;
+        for (const auto& c : targets) {
+            if (c == identity)
+                continue;
+            // c = {b0, b1, b2, a1, a2}
+            gain *= std::abs((c[0] + c[1] * z + c[2] * z * z) / (1.0 + c[3] * z + c[4] * z * z));
+        }
+        peak = std::max(peak, gain);
+    }
+    return peak;
+}
+
+// Passes everything below the knee untouched and bends the rest smoothly toward
+// full scale, so peaks that still exceed it are rounded instead of chopped.
+double softLimit(double sample)
+{
+    constexpr double knee = 0.891; // -1 dBFS
+    const double level = std::abs(sample);
+    if (level <= knee)
+        return sample;
+    return std::copysign(knee + (1 - knee) * std::tanh((level - knee) / (1 - knee)), sample);
 }
 }
 
@@ -184,13 +220,19 @@ std::string writePeacePreset(const Preset& preset)
 void Equalizer::configure(const Preset& preset, double sampleRate)
 {
     // A single UI writer publishes a complete set of coefficients at a time.
+    std::array<std::array<double, 5>, maxBands> targets;
+    for (std::size_t i = 0; i < targets.size(); ++i)
+        targets[i] = i < preset.bands.size() ? coefficients(preset.bands[i], sampleRate) : identity;
+    // Automatic headroom: lower the signal by as much as the bands boost it, so a
+    // bass boost cannot push the music past full scale. The user's own preamp
+    // still applies on top of that.
+    const double headroom = 1 / std::max(1.0, peakGain(targets, sampleRate));
+
     revision.fetch_add(1);
-    pendingPreamp.store(std::pow(10.0, preset.preamp / 20));
-    for (std::size_t i = 0; i < pending.size(); ++i) {
-        const auto target = i < preset.bands.size() ? coefficients(preset.bands[i], sampleRate) : identity;
-        for (std::size_t c = 0; c < target.size(); ++c)
-            pending[i][c].store(target[c]);
-    }
+    pendingPreamp.store(std::pow(10.0, preset.preamp / 20) * headroom);
+    for (std::size_t i = 0; i < pending.size(); ++i)
+        for (std::size_t c = 0; c < targets[i].size(); ++c)
+            pending[i][c].store(targets[i][c]);
     revision.fetch_add(1);
 }
 
@@ -238,8 +280,8 @@ Frame Equalizer::process(Frame sample)
         right = band.filters[1].process(right);
     }
     return {
-        static_cast<float>(std::clamp(left, -1.0, 1.0)),
-        static_cast<float>(std::clamp(right, -1.0, 1.0))
+        static_cast<float>(softLimit(left)),
+        static_cast<float>(softLimit(right))
     };
 }
 
