@@ -1,6 +1,6 @@
-﻿Motor do Equalizer Opus (Windows x64)
+﻿Motor do System Sound (Windows x64)
 
-O Equalizer Opus tem motor próprio, compilado a partir do código do
+O System Sound tem motor próprio, compilado a partir do código do
 Equalizer APO incluído neste repositório (GPL v2). Ele não usa nem precisa
 do Equalizer APO instalado.
 

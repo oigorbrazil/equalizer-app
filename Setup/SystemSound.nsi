@@ -11,7 +11,7 @@ SetCompressor /SOLID lzma
 
 !define APP_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\SystemSound"
 !define ENGINE_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\SystemSoundEngine"
-!define PROJECT_URL "https://github.com/oigorbrazil/equalizer-app"
+!define PROJECT_URL "https://github.com/oigorbrazil/system-sound"
 
 OutFile "${SETUP_OUTPUT}"
 Icon "${PROJECT_ROOT}\PeaceFrontend\Peace\Images\icon.ico"
