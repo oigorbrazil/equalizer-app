@@ -101,7 +101,7 @@ UTType* peaceFileType()
 }
 
 // Decimal comma, no trailing zeros: 1.50 -> "1,5".
-NSString* decimal(double value, int digits)
+NSString* decimalText(double value, int digits)
 {
     NSString* text = [NSString stringWithFormat:@"%.*f", digits, value];
     if (digits > 0) {
@@ -117,22 +117,22 @@ NSString* gainText(double gain)
 {
     if (std::abs(gain) < 0.05)
         return @"0";
-    return [(gain > 0 ? @"+" : @"−") stringByAppendingString:decimal(std::abs(gain), 1)];
+    return [(gain > 0 ? @"+" : @"−") stringByAppendingString:decimalText(std::abs(gain), 1)];
 }
 
 // Compact frequency for the field row: 63, 250, 1k, 2,5k, 16k.
 NSString* shortFrequency(double frequency)
 {
     if (frequency < 1000)
-        return decimal(frequency, frequency < 100 ? 1 : 0);
-    return [decimal(frequency / 1000, frequency < 10000 ? 2 : 1) stringByAppendingString:@"k"];
+        return decimalText(frequency, frequency < 100 ? 1 : 0);
+    return [decimalText(frequency / 1000, frequency < 10000 ? 2 : 1) stringByAppendingString:@"k"];
 }
 
 NSString* frequencyText(double frequency)
 {
     if (frequency < 1000)
         return [NSString stringWithFormat:@"%.0f Hz", frequency];
-    return [decimal(frequency / 1000, frequency < 10000 ? 2 : 1) stringByAppendingString:@" kHz"];
+    return [decimalText(frequency / 1000, frequency < 10000 ? 2 : 1) stringByAppendingString:@" kHz"];
 }
 
 void drawText(NSString* text, NSRect rect, CGFloat size, NSFontWeight weight, unsigned color, NSTextAlignment align)
@@ -446,7 +446,7 @@ NSArray<NSDictionary<NSString*, NSString*>*>* outputDevices()
     _editBand = band;
     _editCancel = NO;
     _editor = [[NSTextField alloc] initWithFrame:NSMakeRect([self bandX:band] - width / 2, NSMinY(box) - 1, width, NSHeight(box) + 2)];
-    _editor.stringValue = decimal(row == 0 ? value.frequency : (row == 1 ? value.gain : value.quality), row == 2 ? 3 : 2);
+    _editor.stringValue = decimalText(row == 0 ? value.frequency : (row == 1 ? value.gain : value.quality), row == 2 ? 3 : 2);
     _editor.alignment = NSTextAlignmentCenter;
     _editor.font = [NSFont systemFontOfSize:11];
     _editor.bezeled = NO;
@@ -775,7 +775,7 @@ NSArray<NSDictionary<NSString*, NSString*>*>* outputDevices()
         NSString* const texts[4] = {
             shortFrequency(value.frequency),
             gain ? gainText(value.gain) : @"—",
-            quality ? decimal(value.quality, 2) : @"—",
+            quality ? decimalText(value.quality, 2) : @"—",
             value.enabled && value.filter >= 0 && value.filter < filterCount ? filterCodes[value.filter] : @"OFF"
         };
         for (int row = 0; row < 4; ++row) {
