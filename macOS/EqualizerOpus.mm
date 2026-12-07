@@ -475,18 +475,18 @@ void sliderTrack(CGFloat x, CGFloat top, CGFloat bottom, unsigned accent)
     // band editor: dashed slider tracks, a thin line through the thumbs with a fading fill, labels and knobs
     roundRect(bandsRect, 8, panelColor);
     const std::size_t count = self.count;
-    const CGFloat column = self.column, top = sliderTop, bottom = sliderTop + self.sliderHeight;
+    const CGFloat column = self.column, trackTop = sliderTop, trackBottom = sliderTop + self.sliderHeight;
     const CGFloat zero = self.zero, span = self.span, labelY = self.labelY;
     const BOOL knobs = self.knobs;
     NSBezierPath* nodes = [NSBezierPath bezierPath];
     for (std::size_t band = 0; band < count; ++band) {
         const CGFloat x = [self bandX:band];
-        sliderTrack(x, top, bottom, accent);
+        sliderTrack(x, trackTop, trackBottom, accent);
         const NSPoint node = NSMakePoint(x, zero - std::clamp(_preset->bands[band].gain / range, -1.0, 1.0) * span);
         band ? [nodes lineToPoint:node] : [nodes moveToPoint:node];
     }
     if (count) {
-        fillUnder(nodes, bottom - thumbRadius, top, accent);
+        fillUnder(nodes, trackBottom - thumbRadius, trackTop, accent);
         if (count > 1) {
             [gray(accent) setStroke];
             nodes.lineWidth = 1;
@@ -499,7 +499,7 @@ void sliderTrack(CGFloat x, CGFloat top, CGFloat bottom, unsigned accent)
         const CGFloat y = zero - std::clamp(value.gain / range, -1.0, 1.0) * span;
         if (_drag && _index == band) {
             [gray(accent, 0.1) setFill];
-            [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x - 16, top - 8, 32, bottom - top + 16) xRadius:16 yRadius:16] fill];
+            [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x - 16, trackTop - 8, 32, trackBottom - trackTop + 16) xRadius:16 yRadius:16] fill];
         }
         [gray(accent, 0.18) setFill];
         [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x - thumbRadius - 4, y - thumbRadius - 2, 2 * thumbRadius + 8, 2 * thumbRadius + 8)] fill];
