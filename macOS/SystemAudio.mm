@@ -98,7 +98,7 @@ void SystemAudio::start(const Preset& preset)
 
         auto* tapDescription = [[CATapDescription alloc]
             initStereoGlobalTapButExcludeProcesses:@[@(currentProcessObject())]];
-        tapDescription.name = @"Equalizer Opus";
+        tapDescription.name = @"System Sound";
         tapDescription.privateTap = YES;
         tapDescription.UUID = [NSUUID UUID];
         tapDescription.muteBehavior = CATapMutedWhenTapped;
@@ -106,7 +106,7 @@ void SystemAudio::start(const Preset& preset)
             "Não foi possível capturar o áudio do sistema");
 
         NSDictionary* aggregate = @{
-            @(kAudioAggregateDeviceNameKey): @"Equalizer Opus – Áudio do sistema",
+            @(kAudioAggregateDeviceNameKey): @"System Sound – Áudio do sistema",
             @(kAudioAggregateDeviceUIDKey): [NSUUID UUID].UUIDString,
             @(kAudioAggregateDeviceIsPrivateKey): @YES,
             @(kAudioAggregateDeviceTapAutoStartKey): @YES,

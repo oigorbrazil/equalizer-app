@@ -167,7 +167,7 @@ bool DeviceAPOInfo::checkAPORegistration(bool fix)
 			if (GetModuleFileNameW(NULL, path, MAX_PATH) != 0)
 			{
 				PathRemoveFileSpecW(path);
-				wstring params = wstring(L"/s \"") + path + L"\\EqualizerAPO.dll\"";
+				wstring params = wstring(L"/s \"") + path + L"\\" ENGINE_DLL_NAME L"\"";
 				ShellExecuteW(NULL, L"open", L"regsvr32.exe", params.c_str(), NULL, SW_SHOWNORMAL);
 			}
 		}
@@ -260,6 +260,8 @@ bool DeviceAPOInfo::load(const wstring& deviceGuid, wstring defaultDeviceGuid)
 			if (RegistryHelper::valueExists(keyPath + L"\\FxProperties", allGuidValueNames[i]))
 			{
 				wstring originalApoGuid = RegistryHelper::readValue(keyPath + L"\\FxProperties", allGuidValueNames[i]);
+				if (originalApoGuid == RegistryHelper::getGuidString(UPSTREAM_APO_PRE_MIX_GUID) || originalApoGuid == RegistryHelper::getGuidString(UPSTREAM_APO_POST_MIX_GUID))
+					upstreamAPO = true;
 				if (originalApoGuid == RegistryHelper::getGuidString(EQUALIZERAPO_PRE_MIX_GUID) || originalApoGuid == RegistryHelper::getGuidString(EQUALIZERAPO_POST_MIX_GUID))
 					originalApoGuid = APOGUID_NOVALUE;
 				originalApoGuids[i] = originalApoGuid;
@@ -786,4 +788,9 @@ void DeviceAPOInfo::fail(const wstring& functionName, HRESULT hr)
 	_com_error err(hr);
 	const wchar_t* msg = err.ErrorMessage();
 	throw DeviceException(functionName + L" failed for device \"" + deviceName + L"\" (" + msg + L")");
+}
+
+bool DeviceAPOInfo::hasUpstreamAPO() const
+{
+	return upstreamAPO;
 }

@@ -1,0 +1,6 @@
+# build output
+/x64/
+/Common/x64/
+/EqualizerAPO/x64/
+/OpusDevice/x64/
+*.user

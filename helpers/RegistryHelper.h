@@ -25,13 +25,21 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-// {EACD2258-FCAC-4FF4-B36D-419E924A6D79}
-const GUID EQUALIZERAPO_PRE_MIX_GUID = {0xeacd2258, 0xfcac, 0x4ff4, {0xb3, 0x6d, 0x41, 0x9e, 0x92, 0x4a, 0x6d, 0x79}};
-// {EC1CC9CE-FAED-4822-828A-82A81A6F018F}
-const GUID EQUALIZERAPO_POST_MIX_GUID = {0xec1cc9ce, 0xfaed, 0x4822, {0x82, 0x8a, 0x82, 0xa8, 0x1a, 0x6f, 0x01, 0x8f}};
+// Equalizer Opus engine: own identity, independent of Equalizer APO
+// {13FBB8AE-91B1-4C11-9A92-2D95A332E2C1}
+const GUID EQUALIZERAPO_PRE_MIX_GUID = {0x13fbb8ae, 0x91b1, 0x4c11, {0x9a, 0x92, 0x2d, 0x95, 0xa3, 0x32, 0xe2, 0xc1}};
+// {B16FEFFD-E3DF-4154-8F25-1935A242D1C9}
+const GUID EQUALIZERAPO_POST_MIX_GUID = {0xb16feffd, 0xe3df, 0x4154, {0x8f, 0x25, 0x19, 0x35, 0xa2, 0x42, 0xd1, 0xc9}};
 
-#define APP_REGPATH L"HKEY_LOCAL_MACHINE\\SOFTWARE\\EqualizerAPO"
-#define USER_REGPATH L"HKEY_CURRENT_USER\\SOFTWARE\\EqualizerAPO"
+// Upstream Equalizer APO identities, used only to detect a conflicting install
+// {EACD2258-FCAC-4FF4-B36D-419E924A6D79}
+const GUID UPSTREAM_APO_PRE_MIX_GUID = {0xeacd2258, 0xfcac, 0x4ff4, {0xb3, 0x6d, 0x41, 0x9e, 0x92, 0x4a, 0x6d, 0x79}};
+// {EC1CC9CE-FAED-4822-828A-82A81A6F018F}
+const GUID UPSTREAM_APO_POST_MIX_GUID = {0xec1cc9ce, 0xfaed, 0x4822, {0x82, 0x8a, 0x82, 0xa8, 0x1a, 0x6f, 0x01, 0x8f}};
+
+#define APP_REGPATH L"HKEY_LOCAL_MACHINE\\SOFTWARE\\EqualizerOpus"
+#define USER_REGPATH L"HKEY_CURRENT_USER\\SOFTWARE\\EqualizerOpus"
+#define ENGINE_DLL_NAME L"EqualizerOpusAPO.dll"
 
 class RegistryHelper
 {

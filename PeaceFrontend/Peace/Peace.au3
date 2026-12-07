@@ -1,20 +1,20 @@
 ; Equalizer Opus changes, 2026-12-01. Based on Peace 1.7.0.12 by P.E. Verbeek (GPLv2).
 #NoTrayIcon
-#pragma compile(ProductName, Equalizer Opus)
-#pragma compile(FileDescription, Equalizer Opus - interface for Equalizer APO)
+#pragma compile(ProductName, System Sound)
+#pragma compile(FileDescription, System Sound - system equalizer)
 #pragma compile(FileVersion, 1.7.0.12)
 #pragma compile(ProductVersion, 1.7.0.12)
 #pragma compile(LegalCopyright, P.E. Verbeek)
 #Region ;**** Directives created by AutoIt3Wrapper_GUI ****
 #AutoIt3Wrapper_Icon=Images\icon.ico
-#AutoIt3Wrapper_Outfile=EqualizerOpus.exe
-#AutoIt3Wrapper_Outfile_x64=EqualizerOpus64.exe
+#AutoIt3Wrapper_Outfile=SystemSound.exe
+#AutoIt3Wrapper_Outfile_x64=SystemSound64.exe
 #AutoIt3Wrapper_Compile_Both=y
 #AutoIt3Wrapper_UseX64=y
 #AutoIt3Wrapper_Res_Comment=Peter's Equalizer APO Configuration Extension (Peace), interface for Equalizer APO.
-#AutoIt3Wrapper_Res_Description=Equalizer Opus - interface for Equalizer APO
+#AutoIt3Wrapper_Res_Description=System Sound - system equalizer
 #AutoIt3Wrapper_Res_Fileversion=1.7.0.12
-#AutoIt3Wrapper_Res_ProductName=Equalizer Opus
+#AutoIt3Wrapper_Res_ProductName=System Sound
 #AutoIt3Wrapper_Res_ProductVersion=1.7.0.12
 #AutoIt3Wrapper_Res_LegalCopyright=P.E. Verbeek
 #AutoIt3Wrapper_Res_Language=1033
@@ -375,16 +375,16 @@ Global $eRender = 0,$eCapture = 1,$eAll = 2,$eConsole = 0,$CLSCTX_ALL = 1+2+4+16
 Global $oMMEnumerator,$MMEnumerator,$Devices,$aDevices[1][7],$DeviceIDs[1][2],$VoicemeeterDevices = 0,$DevicesFilter = 0,$DefaultRenderDeviceID = "",$DefaultCaptureDeviceID = "",$DefaultCaptureDeviceIDPrefix = "",$oAudioMeterInformation,$oAudioEndpointVolume,$pAudioMeterInformation,$NoDevices = False,$NoPeakMeter = False,$PeakValueOnTaskBar,$NoSystemVolume = False,$TaskBarObjectCreated,$oTaskBar
 Global $GUIConsole = -1,$ConsoleText
 ; program constants
-Const $ShortTitle = "Equalizer Opus"
+Const $ShortTitle = "System Sound",$ExistingDataName = "Equalizer Opus"
 Const $OpusPreview = OpusPreviewMode()
 Const $OpusMessageWindow = $OpusPreview ? "Equalizer Opus preview window messages" : "Equalizer Opus window messages"
 Const $TitleAndVersion = $ShortTitle & " " & FileGetVersion(@ScriptFullPath)
 Const $ProgramTitle = $TitleAndVersion & ($OpusPreview ? " - Pr" & ChrW(233) & "via local" : "")
 Const $ProgramWebsite = "https://sourceforge.net/projects/peace-equalizer-apo-extension",$ConfigExample = "configexampleatinstallation.txt"
 Const $WindowsVersion = WindowsVersionWorld(),$Pi = 3.14159265358979323846,$2Pi = 6.28318530717958647692,$SilenceSoundFile = "silence.wav",$ButtonHoverTime = 150
-Const $EqualizerAPO = "EqualizerAPO",$CommandsFile = "peace.txt",$CommandsTempFile = @ScriptDir & "\" & "peace.tmp",$IncludeLine = "Include:",$ProgramMapText = "Program Files\EqualizerAPO\config",$FileExtension = "peace",$SetFileExtension = "peaceset",$ConfigurationEditorProgram = "Editor.exe",$GraphCurvePNG = "pglpng"
+Const $EqualizerAPO = "EqualizerOpus",$EngineDll = "EqualizerOpusAPO.dll",$EngineDeviceTool = "OpusDevice.exe",$CommandsFile = "opus.txt",$CommandsTempFile = @ScriptDir & "\" & "peace.tmp",$IncludeLine = "Include:",$ProgramMapText = "Program Files\EqualizerOpus\config",$FileExtension = "peace",$SetFileExtension = "peaceset",$ConfigurationEditorProgram = "Editor.exe",$GraphCurvePNG = "pglpng"
 Const $LastConfiguration = "Last Configuration",$IniFileName = "peace.ini",$IniFile = @ScriptDir & "\" & $IniFileName,$ThemeFolder = "Theme",$ThemeIniFileName = "theme.ini", $ThemeIniFile = @ScriptDir & "\" & $ThemeFolder & "\" & $ThemeIniFileName,$GraphThemeIniFileName = "graphtheme.ini", $GraphThemeIniFile = @ScriptDir & "\" & $ThemeFolder & "\" & $GraphThemeIniFileName
-Const $ConfigurationsBackupFolder = $ShortTitle & " automatic configurations backup",$LanguageFileExtension = "plf",$LogInDocuments = True,$PeaceLog = "EqualizerOpus.log",$HelpFile = "Peace.chm",$ProgramExecutable = "EqualizerOpus.exe",$ProgramExecutable64 = "EqualizerOpus64.exe",$ProgramControlFile = $ShortTitle & " runtime control.ini"
+Const $ConfigurationsBackupFolder = $ExistingDataName & " automatic configurations backup",$LanguageFileExtension = "plf",$LogInDocuments = True,$PeaceLog = "EqualizerOpus.log",$HelpFile = "Peace.chm",$ProgramExecutable = "SystemSound.exe",$ProgramExecutable64 = "SystemSound64.exe",$ProgramControlFile = $ExistingDataName & " runtime control.ini"
 Const $DescriptionLineDelimiter = Chr(14),$CommandDelimiter = Chr(14),$CommandLineDelimiter = @TAB,$PropertyMaximum = 6,$SliderPropertyMaximum = 7
 Const $ButtonWidth = 88,$ButtonHeight = 25,$TextMax = 9150,$SlidersMinNumber = 7,$SlidersMaxNumber = 31,$dBMultiplier = 100,$RightPaneWidth = 2*$ButtonWidth+9,$WindowVolumeWidth = 300,$WindowVolumeHeight = 28
 Const $CommandsMargin = 5,$CommandsGUIMinimumWidth = $CommandsMargin+6*($ButtonWidth+$CommandsMargin)+150,$CommandsGUIMinimumHeight = 450,$PanicMutedBValue = -30
@@ -668,6 +668,8 @@ If ConfigMap() Then								; first check if program is in Equalizer APO config m
 	$StartupMethod = ReadCommandLine()			; read startup arguments: configuration, start, hide interface
 	If $StartupMethod > 0 And FirstInstance() And StartupPassword() Then	; check only one instance and startup password if any
 		ExtractFiles()							; extract files
+		OpusEnsureStartup()						; start with Windows unless the user turned it off
+		OpusRefreshStartup()
 		WindowMessagesSystem()					; create window messages system for controlling by other apps
 		LoadImages()							; turn on GDI+ and load all images
 		$User32DLL = DllOpen("user32.dll")
@@ -895,9 +897,29 @@ Func WindowMessagesSystem($Reset = False)
 	EndIf
 EndFunc
 
+Func OpusProfilesFolder()								; default folder of the profiles: Documents\System Sound
+	Return @MyDocumentsDir & "\System Sound"
+EndFunc
+
 Func SetConfigurationsPath($Path = "")
 	If StringLen($Path) > 0 Then IniWriteString($IniFile,"General","Configurations Path",$Path & (StringRight($Path,1) <> "\" ? "\" : ""))
-	$ConfigurationsPath = IniRead($IniFile,"General","Configurations Path",@ScriptDir)
+	Local $Stored = IniRead($IniFile,"General","Configurations Path","")
+	If StringLower(StringRegExpReplace($Stored,"\\+$","")) = StringLower(@ScriptDir) Then	; the old default (program folder) moves to Documents
+		IniDelete($IniFile,"General","Configurations Path")
+		$Stored = ""
+	EndIf
+	If $Stored = "" Then
+		$ConfigurationsPath = OpusProfilesFolder()
+		If Not FileExists($ConfigurationsPath) Then DirCreate($ConfigurationsPath)
+		If IniRead($IniFile,"General","Profiles Migrated","") <> "1" And FileExists($ConfigurationsPath) Then	; copy once the profiles kept in the program folder
+			FileCopy(@ScriptDir & "\*." & $FileExtension,$ConfigurationsPath & "\",$FC_NOOVERWRITE)
+			FileCopy(@ScriptDir & "\*." & $SetFileExtension,$ConfigurationsPath & "\",$FC_NOOVERWRITE)
+			IniWrite($IniFile,"General","Profiles Migrated","1")
+			WriteToLog("Profiles copied to " & $ConfigurationsPath)
+		EndIf
+	Else
+		$ConfigurationsPath = $Stored
+	EndIf
 	$ConfigurationsPath &= StringRight($ConfigurationsPath,1) <> "\" ? "\" : ""
 	$DefaultFile = $ConfigurationsPath & "Equalizer Default." & $FileExtension
 	$CurrentFile = $ConfigurationsPath & $LastConfiguration & "." & $FileExtension
@@ -1430,10 +1452,10 @@ Func Text($LineNo,$Insert1 = "",$Insert2 = "",$Insert3 = "",$Insert4 = "")				; 
 	Return StringReplace(StringReplace(StringReplace(StringReplace($Text[$LineNo],"$1",$Insert1),"$2",$Insert2),"$3",$Insert3),"$4",$Insert4)
 EndFunc
 
-Func EqualizerAPOInstallPath()								; path of Equalizer APO
-	Local $InstallPath = RegRead("HKLM64\SOFTWARE\EqualizerAPO","InstallPath")
+Func EqualizerAPOInstallPath()								; path of the Equalizer Opus engine
+	Local $InstallPath = RegRead("HKLM64\SOFTWARE\EqualizerOpus","InstallPath")
 	If @error = 0 Then Return $InstallPath
-	$InstallPath = RegRead("HKLM\SOFTWARE\EqualizerAPO","InstallPath")
+	$InstallPath = RegRead("HKLM\SOFTWARE\EqualizerOpus","InstallPath")
 	If @error = 0 Then
 		Return $InstallPath
 	Else
@@ -1441,10 +1463,10 @@ Func EqualizerAPOInstallPath()								; path of Equalizer APO
 	EndIf
 EndFunc
 
-Func EqualizerAPOConfigPath()								; path of Equalizer APO config file
-	Local $ConfigPath = RegRead("HKLM64\SOFTWARE\EqualizerAPO","ConfigPath")
+Func EqualizerAPOConfigPath()								; path of the Equalizer Opus engine config file
+	Local $ConfigPath = RegRead("HKLM64\SOFTWARE\EqualizerOpus","ConfigPath")
 	If @error = 0 Then Return $ConfigPath
-	$ConfigPath = RegRead("HKLM\SOFTWARE\EqualizerAPO","ConfigPath")
+	$ConfigPath = RegRead("HKLM\SOFTWARE\EqualizerOpus","ConfigPath")
 	If @error = 0 Then
 		Return $ConfigPath
 	Else
@@ -1456,8 +1478,8 @@ Func EqualizerAPOVersion()
 	Local $Path,$Version = "0",$VersionString,$Character,$Point = False
 
 	$Path = EqualizerAPOInstallPath()
-	If $Path <> "" And FileExists($Path & "\equalizerapo.dll") Then
-		$VersionString = FileGetVersion($Path & "\equalizerapo.dll",$FV_PRODUCTVERSION)
+	If $Path <> "" And FileExists($Path & "\" & $EngineDll) Then
+		$VersionString = FileGetVersion($Path & "\" & $EngineDll,$FV_PRODUCTVERSION)
 		$Version = ""
 		For $Position = 1 To StringLen($VersionString)
 			$Character = StringMid($VersionString,$Position,1)
@@ -1472,12 +1494,8 @@ Func EqualizerAPOVersion()
 	Return Number($Version)
 EndFunc
 
-Func OriginalPeaceIsRunning()
-	Return ProcessExists("Peace.exe") Or ProcessExists("Peace64.exe")
-EndFunc
-
 Func OpusPreviewMode()
-	If @Compiled = 0 Or OriginalPeaceIsRunning() Then Return True
+	If @Compiled = 0 Then Return True
 	If $CmdLine[0] > 0 Then
 		If $CmdLine[1] = "--preview" Then Return True
 	EndIf
@@ -1510,11 +1528,11 @@ Func ConfigMap()
 		ShowConfigMessage(Text(2,$File))
 		Return False
 	EndIf
-	If StringRegExp($ConfigContent,"(?im)^[\t ]*Include[\t ]*:[\t ]*peace\.txt[\t ]*\r?$") Then Return True
+	If StringRegExp($ConfigContent,"(?im)^[\t ]*Include[\t ]*:[\t ]*opus\.txt[\t ]*\r?$") Then Return True
 
 	If $OpusPreview Or StringStripWS($ConfigContent,$STR_STRIPALL) = "" Then
 		If MakeIncludeFile($File) Then Return True
-	ElseIf ShowConfigMessage("Adicionar Include: peace.txt ao arquivo de configura" & ChrW(231) & ChrW(227) & "o do Equalizer APO?" & _
+	ElseIf ShowConfigMessage("Adicionar Include: " & $CommandsFile & " ao arquivo de configura" & ChrW(231) & ChrW(227) & "o do motor do System Sound?" & _
 		@CRLF & @CRLF & $File,True) Then
 		Local $ConfigEncoding = FileGetEncoding($File)
 		If Not @error Then
@@ -1739,35 +1757,35 @@ Func ExtractFiles()											; extract files
 	FileInstall("Sounds\silence.wav",@ScriptDir & "\silence.wav",$FC_OVERWRITE)
 
 	; equalizer onfiguration files
-	FileInstall("Configurations\Equalizer Default.peace",@ScriptDir & "\Equalizer Default.peace",$FC_NOOVERWRITE)
+	FileInstall("Configurations\Equalizer Default.peace",$ConfigurationsPath & "Equalizer Default.peace",$FC_NOOVERWRITE)
 	If $InstallConfigurations = -1 Or $InstallConfigurations = 1 Then
 		If $InstallConfigurations = -1 Then
 			$InstallConfigurations = 0
 			IniWrite($IniFile,"General","Install Configurations",$InstallConfigurations)
 		EndIf
-		FileInstall("Configurations\Bluetooth Headset 1.peace",@ScriptDir & "\Bluetooth Headset 1.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Bluetooth Headset 2.peace",@ScriptDir & "\Bluetooth Headset 2.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Bass and High Boost.peace",@ScriptDir & "\Bass and High Boost.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Bass and High Boost 2.peace",@ScriptDir & "\Bass and High Boost 2.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Bass Boost.peace",@ScriptDir & "\Bass Boost.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Bass Boost 2.peace",@ScriptDir & "\Bass Boost 2.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Classic.peace",@ScriptDir & "\Classic.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Dance.peace",@ScriptDir & "\Dance.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Equalizer 5 Band.peace",@ScriptDir & "\Equalizer 5 Band.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Equalizer Octave 1.peace",@ScriptDir & "\Equalizer Octave 1.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Equalizer Octave 2.peace",@ScriptDir & "\Equalizer Octave 2.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Equalizer One Third Octave.peace",@ScriptDir & "\Equalizer One Third Octave.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Graphic EQ.peace",@ScriptDir & "\Graphic EQ.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Headphones and Hearing Test.peace",@ScriptDir & "\Headphones and Hearing Test.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\High Boost.peace",@ScriptDir & "\High Boost.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\High Boost 2.peace",@ScriptDir & "\High Boost 2.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Left on Right channel.peace",@ScriptDir & "\Left on Right channel.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Microphone mono.peace",@ScriptDir & "\Microphone mono.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Microphone stereo.peace",@ScriptDir & "\Microphone stereo.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Rock.peace",@ScriptDir & "\Rock.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Surround Effect Default.peace",@ScriptDir & "\Surround Effect Default.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Vocal.peace",@ScriptDir & "\Vocal.peace",$FC_NOOVERWRITE)
-		FileInstall("Configurations\Voice.peace",@ScriptDir & "\Voice.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Bluetooth Headset 1.peace",$ConfigurationsPath & "Bluetooth Headset 1.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Bluetooth Headset 2.peace",$ConfigurationsPath & "Bluetooth Headset 2.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Bass and High Boost.peace",$ConfigurationsPath & "Bass and High Boost.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Bass and High Boost 2.peace",$ConfigurationsPath & "Bass and High Boost 2.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Bass Boost.peace",$ConfigurationsPath & "Bass Boost.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Bass Boost 2.peace",$ConfigurationsPath & "Bass Boost 2.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Classic.peace",$ConfigurationsPath & "Classic.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Dance.peace",$ConfigurationsPath & "Dance.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Equalizer 5 Band.peace",$ConfigurationsPath & "Equalizer 5 Band.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Equalizer Octave 1.peace",$ConfigurationsPath & "Equalizer Octave 1.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Equalizer Octave 2.peace",$ConfigurationsPath & "Equalizer Octave 2.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Equalizer One Third Octave.peace",$ConfigurationsPath & "Equalizer One Third Octave.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Graphic EQ.peace",$ConfigurationsPath & "Graphic EQ.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Headphones and Hearing Test.peace",$ConfigurationsPath & "Headphones and Hearing Test.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\High Boost.peace",$ConfigurationsPath & "High Boost.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\High Boost 2.peace",$ConfigurationsPath & "High Boost 2.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Left on Right channel.peace",$ConfigurationsPath & "Left on Right channel.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Microphone mono.peace",$ConfigurationsPath & "Microphone mono.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Microphone stereo.peace",$ConfigurationsPath & "Microphone stereo.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Rock.peace",$ConfigurationsPath & "Rock.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Surround Effect Default.peace",$ConfigurationsPath & "Surround Effect Default.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Vocal.peace",$ConfigurationsPath & "Vocal.peace",$FC_NOOVERWRITE)
+		FileInstall("Configurations\Voice.peace",$ConfigurationsPath & "Voice.peace",$FC_NOOVERWRITE)
 	EndIf
 	WriteToLog("Program files extracted from executable")
 EndFunc
@@ -2448,7 +2466,7 @@ Func ReadSettings()											; read program settings
 	$WriteDeviceGUID = Number(IniRead($IniFile,"General","Write Device GUID","1")) = 1
 	$AllowAbove22050 = Number(IniRead($IniFile,"General","Allow above 22050","0")) = 1
 	$MaxSliderFrequency = $AllowAbove22050 ? 99999 : $MaximumSliderFrequency
-	$BackupFolder = IniRead($IniFile,"General","Backup Folder",@MyDocumentsDir & "\" & $ShortTitle & " backup")
+	$BackupFolder = IniRead($IniFile,"General","Backup Folder",@MyDocumentsDir & "\" & $ExistingDataName & " backup")
 	$BackupSettings = Number(IniRead($IniFile,"General","Backup Settings","1")) = 1
 	$BackupConfigurations = Number(IniRead($IniFile,"General","Backup Configurations","1")) = 1
 	$RestoreSettings = Number(IniRead($IniFile,"General","Restore Settings","1")) = 1
@@ -3825,13 +3843,30 @@ Func ShowConfigurationInfo()
 	MsgBox($MB_OK+$MB_TOPMOST,$Configuration,$Info,15)
 EndFunc
 
+Func OpusEnsureStartup()							; first run: start System Sound with Windows (in the tray); later the user decides in the tray menu
+	If @Compiled = 0 Or IniRead($IniFile,"General","Startup Initialized","") = "1" Then Return
+	Local $Link = @StartupDir & "\" & $ShortTitle & ".lnk"
+	If Not FileExists($Link) Then FileCreateShortcut(@ScriptDir & "\" & @ScriptName,$Link,@ScriptDir,'"" "start" "hide"',$ShortTitle,@ScriptDir & "\" & @ScriptName)
+	IniWrite($IniFile,"General","Startup Initialized","1")
+	WriteToLog("Startup shortcut created: " & $Link)
+EndFunc
+
+Func OpusRefreshStartup()							; keep the startup shortcut pointing to the current executable after a move or rename
+	If @Compiled = 0 Then Return
+	Local $Link = @StartupDir & "\" & $ShortTitle & ".lnk"
+	If Not FileExists($Link) Then Return
+	Local $Info = FileGetShortcut($Link)
+	If @error Then Return
+	If StringLower($Info[0]) <> StringLower(@ScriptDir & "\" & @ScriptName) Then FileCreateShortcut(@ScriptDir & "\" & @ScriptName,$Link,@ScriptDir,$Info[2],$ShortTitle,@ScriptDir & "\" & @ScriptName)
+EndFunc
+
 Func CreateStartupShortcut()
 	If @Compiled = 1 Then	; only want a link to path of executable
 		If FileExists(@StartupCommonDir & "\" & $ShortTitle & ".lnk") Then FileDelete(@StartupCommonDir & "\" & $ShortTitle & ".lnk")	; delete link of general startup menu created by very old Peace versions
 		If FileExists(@StartupDir & "\" & $ShortTitle & ".lnk") Then
 			If MsgBox(BitOR($MB_YESNO,$MB_ICONWARNING),$TitleAndVersion,Text(1435,$ShortTitle) & @CRLF & @CRLF & $Text[1437]) = $IDYES Then FileDelete(@StartupDir & "\" & $ShortTitle & ".lnk")
 		ElseIf MsgBox(BitOR($MB_YESNO,$MB_ICONWARNING),$TitleAndVersion,Text(1432,$ShortTitle),0,$GUISettings) = $IDYES Then
-			FileCreateShortcut(@ScriptDir & "\" & @ScriptName,@StartupDir & "\" & $ShortTitle & ".lnk",@ScriptDir,"",$ShortTitle,@ScriptDir & "\" & @ScriptName)
+			FileCreateShortcut(@ScriptDir & "\" & @ScriptName,@StartupDir & "\" & $ShortTitle & ".lnk",@ScriptDir,'"" "start" "hide"',$ShortTitle,@ScriptDir & "\" & @ScriptName)
 		EndIf
 		ShowStartupShortcut()
 	EndIf
@@ -9354,6 +9389,11 @@ EndFunc
 Func StartEditor()
 	Local $PID,$EditorGUI,$File,$FirstStart = False
 
+	If Not FileExists(EqualizerAPOInstallPath() & "\" & $ConfigurationEditorProgram) Then
+		MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONINFORMATION),$TitleAndVersion,"O editor de configura" & ChrW(231) & ChrW(227) & "o avan" & ChrW(231) & "ado n" & ChrW(227) & "o faz parte do System Sound.",10,$GUICommands)
+		Return False
+	EndIf
+
 	$ConfigurationEditorFilesDelete = False
 	$PID = EditorRunning()
 	If $PID = -1 Then
@@ -9373,9 +9413,9 @@ Func StartEditor()
 		WinActivate($EditorGUI)
 		Return True
 	EndIf
-	$ConfigurationEditorInstant = _RegistryRead("HKCU\Software\EqualizerAPO\Configuration Editor","instantMode")
+	$ConfigurationEditorInstant = _RegistryRead("HKCU\Software\EqualizerOpus\Configuration Editor","instantMode")
 	If @error Then
-		_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","instantMode","REG_SZ","true")
+		_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","instantMode","REG_SZ","true")
 		If @error Then
 			MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONERROR),$TitleAndVersion,$Text[2805] & " " & $Text[2807] & " " & $Text[2806],10,$GUICommands)
 			Return False
@@ -9383,10 +9423,10 @@ Func StartEditor()
 			$FirstStart = True		; assume the Configuration Editor hasn't been started yet so its settings don't exist
 		EndIf
 	EndIf
-	$ConfigurationEditorFiles = _RegistryRead("HKCU\Software\EqualizerAPO\Configuration Editor","openFiles")
+	$ConfigurationEditorFiles = _RegistryRead("HKCU\Software\EqualizerOpus\Configuration Editor","openFiles")
 	If @error Then
 		If $FirstStart Then
-			_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigPath & "\config.txt")
+			_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigPath & "\config.txt")
 			If @error Then
 				$ConfigurationEditorInstant = ""
 				MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONERROR),$TitleAndVersion,$Text[2805] & " " & $Text[2808] & " " & $Text[2806],10,$GUICommands)
@@ -9403,22 +9443,22 @@ Func StartEditor()
 		MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONERROR),$TitleAndVersion,$Text[2805] & " " & $Text[2809] & " " & $Text[2806],10,$GUICommands)
 		Return False
 	EndIf
-	_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","instantMode","REG_SZ","true")
+	_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","instantMode","REG_SZ","true")
 	If @error Then
 		MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONERROR),$TitleAndVersion,$Text[2805] & " " & $Text[2810] & " " & $Text[2806],10,$GUICommands)
 		Return False
 	EndIf
 	$ConfigurationEditorFileBefore = Text(2830,$ShortTitle) & ".txt"
 	$ConfigurationEditorFileAfter = Text(2831,$ShortTitle) & ".txt"
-	_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigPath & "\" & $ConfigurationEditorFileBefore & @LF & $ConfigPath & "\" & $ConfigurationEditorFileAfter & @LF & $ConfigurationEditorFiles)
+	_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigPath & "\" & $ConfigurationEditorFileBefore & @LF & $ConfigPath & "\" & $ConfigurationEditorFileAfter & @LF & $ConfigurationEditorFiles)
 	If @error Then
 		MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONERROR),$TitleAndVersion,$Text[2805] & " " & $Text[2811] & " " & $Text[2806],10,$GUICommands)
 		Return False
 	EndIf
 	$File = FileOpen($ConfigPath & "\" & $ConfigurationEditorFileBefore,$FO_OVERWRITE)
 	If $File = -1 Then
-		_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","instantMode","REG_SZ",$ConfigurationEditorInstant)
-		_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigurationEditorFiles)
+		_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","instantMode","REG_SZ",$ConfigurationEditorInstant)
+		_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigurationEditorFiles)
 		$ConfigurationEditorFiles = ""
 		$ConfigurationEditorInstant = ""
 		MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONERROR),$TitleAndVersion,$Text[2805] & " " & Text(2812,$ConfigurationEditorFileBefore,$ConfigPath) & " " & $Text[2806],10,$GUICommands)
@@ -9428,8 +9468,8 @@ Func StartEditor()
 	FileClose($File)
 	$File = FileOpen($ConfigPath & "\" & $ConfigurationEditorFileAfter,$FO_OVERWRITE)
 	If $File = -1 Then
-		_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","instantMode","REG_SZ",$ConfigurationEditorInstant)
-		_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigurationEditorFiles)
+		_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","instantMode","REG_SZ",$ConfigurationEditorInstant)
+		_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigurationEditorFiles)
 		$ConfigurationEditorFiles = ""
 		$ConfigurationEditorInstant = ""
 		MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONERROR),$TitleAndVersion,$Text[2805] & " " & Text(2812,$ConfigurationEditorFileAfter,$ConfigPath) & " " & $Text[2806],10,$GUICommands)
@@ -9439,8 +9479,8 @@ Func StartEditor()
 	FileClose($File)
 	$ConfigurationEditorPID = Run(EqualizerAPOInstallPath() & "\" & $ConfigurationEditorProgram,EqualizerAPOInstallPath())
 	If $ConfigurationEditorPID = 0 Then
-		_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","instantMode","REG_SZ",$ConfigurationEditorInstant)
-		_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigurationEditorFiles)
+		_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","instantMode","REG_SZ",$ConfigurationEditorInstant)
+		_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigurationEditorFiles)
 		$ConfigurationEditorFiles = ""
 		$ConfigurationEditorInstant = ""
 		FileDelete($ConfigPath & "\" & $ConfigurationEditorFileBefore)
@@ -9504,8 +9544,8 @@ EndFunc
 
 Func EditorClear()
 	$ConfigurationEditorPID = 0
-	_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","instantMode","REG_SZ",$ConfigurationEditorInstant)
-	_RegistryWrite("HKCU\Software\EqualizerAPO\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigurationEditorFiles)
+	_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","instantMode","REG_SZ",$ConfigurationEditorInstant)
+	_RegistryWrite("HKCU\Software\EqualizerOpus\Configuration Editor","openFiles","REG_MULTI_SZ",$ConfigurationEditorFiles)
 	$ConfigurationEditorFiles = ""
 	$ConfigurationEditorInstant = ""
 	GUICtrlSetState($CommandsAfterDevice,$GUI_ENABLE)
@@ -14623,9 +14663,9 @@ Func Equalizer()
 		ElseIf $GUIAddConfiguration <> -1 And $aMsg[1] = $GUIAddConfiguration And $aMsg[0] = $AddConfigurations Then
 			If _GUICtrlListBox_GetCurSel($AddConfigurations) > -1 Then
 				$AddConfigurationFile = _GUICtrlListBox_GetText($AddConfigurations,_GUICtrlListBox_GetCurSel($AddConfigurations))
-				If Not FileExists(@ScriptDir & "\" & FileAddExtension($AddConfigurationFile,$FileExtension)) Or MsgBox(BitOR($MB_TOPMOST,$MB_YESNO,$MB_ICONQUESTION),$TitleAndVersion,Text(282,$AddConfigurationFile),0,$GUIAddConfiguration) = $IDYES Then
+				If Not FileExists($ConfigurationsPath & FileAddExtension($AddConfigurationFile,$FileExtension)) Or MsgBox(BitOR($MB_TOPMOST,$MB_YESNO,$MB_ICONQUESTION),$TitleAndVersion,Text(282,$AddConfigurationFile),0,$GUIAddConfiguration) = $IDYES Then
 					FileInstall("Configurations\Configurations.zip",@ScriptDir & "\Configurations.zip",$FC_OVERWRITE)
-					RunWait('"' & @ScriptDir & '\7za" e -y "' & @ScriptDir & '\Configurations.zip' & '" -o"' & @ScriptDir & '" "' & FileAddExtension($AddConfigurationFile,$FileExtension) & '"',"",@SW_HIDE)
+					RunWait('"' & @ScriptDir & '\7za" e -y "' & @ScriptDir & '\Configurations.zip' & '" -o"' & StringTrimRight($ConfigurationsPath,1) & '" "' & FileAddExtension($AddConfigurationFile,$FileExtension) & '"',"",@SW_HIDE)
 					FileDelete(@ScriptDir & "\Configurations.zip")
 					GUISetState(@SW_HIDE,$GUIAddConfiguration)
 					$AddConfigurationShow = False
@@ -20986,7 +21026,7 @@ Func Settings()													; program settings gui
 							If StringLower($Folder) <> StringLower($ConfigurationsPath) And MsgBox(BitOR($MB_YESNO,$MB_ICONWARNING),$TitleAndVersion,$Text[1355] & @CRLF & $Folder,0,$GUISettings) = $IDYES Then
 								FileCopy($ConfigurationsPath & "*." & $FileExtension,$Folder & "*." & $FileExtension,$FC_OVERWRITE)
 								SetConfigurationsPath($Folder)
-								If $ConfigurationsPath = @ScriptDir & "\" Then IniDelete($IniFile,"General","Configurations Path")
+								If $ConfigurationsPath = OpusProfilesFolder() & "\" Then IniDelete($IniFile,"General","Configurations Path")
 								GUICtrlSetData($ConfigurationsFolderLabel,$ConfigurationsPath)
 							EndIf
 						EndIf
@@ -24058,21 +24098,75 @@ Func Log2($Number)				; log 2
     Return Log($Number)/0.693147180559	; log(2) = 0.69314718055994530941723212145818
 EndFunc
 
-Func OpenConfigurator()
-	If Not FileExists(EqualizerAPOInstallPath() & "\DeviceSelector.exe") And Not FileExists(EqualizerAPOInstallPath() & "\Configurator.exe") Then
-		MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONWARNING),$TitleAndVersion,$Text[193],10,$GUI)
-		WriteToLog("Device selector and Configurator not found in " & EqualizerAPOInstallPath())
+Func OpenConfigurator()						; choose the audio devices that use the Equalizer Opus engine
+	Local $Tool = EqualizerAPOInstallPath() & "\" & $EngineDeviceTool
+	If EqualizerAPOInstallPath() = "" Or Not FileExists($Tool) Then
+		MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONWARNING),$TitleAndVersion,"O motor do System Sound n" & ChrW(227) & "o est" & ChrW(225) & " instalado." & @CRLF & "Execute Install-OpusEngine.ps1 como administrador.",10,$GUI)
+		WriteToLog("Device tool not found in " & EqualizerAPOInstallPath())
 		Return
 	EndIf
-	If FileExists(EqualizerAPOInstallPath() & "\DeviceSelector.exe") Then
-		ShellExecute(EqualizerAPOInstallPath() & "\DeviceSelector.exe","",EqualizerAPOInstallPath())
-		WriteToLog("Device selector started (selected device " & $Device & (StringLen($DeviceGUID) > 0 ? " " & $DeviceGUID : "") + ")")
+	Local $PID = Run('"' & $Tool & '" list',EqualizerAPOInstallPath(),@SW_HIDE,$STDOUT_CHILD)
+	If $PID = 0 Then Return
+	ProcessWaitClose($PID,10)
+	Local $Output = BinaryToString(StdoutRead($PID,False,True),$SB_UTF8)
+	Local $Lines = StringSplit(StringStripCR($Output),@LF),$Devices[0][4],$Fields,$Count = 0
+	For $Line = 1 To $Lines[0]
+		$Fields = StringSplit($Lines[$Line],@TAB)
+		If $Fields[0] < 6 Or $Fields[2] <> "output" Then ContinueLoop
+		ReDim $Devices[$Count+1][4]
+		$Devices[$Count][0] = $Fields[1]						; guid
+		$Devices[$Count][1] = $Fields[6]						; name
+		$Devices[$Count][2] = ($Fields[3] = "opus")			; installed
+		$Devices[$Count][3] = ($Fields[4] = "equalizerapo")	; upstream Equalizer APO present
+		If $Fields[5] = "default" Then $Devices[$Count][1] &= "  " & ChrW(8226) & " padr" & ChrW(227) & "o"
+		$Count += 1
+	Next
+	If $Count = 0 Then
+		MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONWARNING),$TitleAndVersion,"Nenhum dispositivo de sa" & ChrW(237) & "da encontrado.",10,$GUI)
 		Return
 	EndIf
-	If FileExists(EqualizerAPOInstallPath() & "\Configurator.exe") Then
-		ShellExecute(EqualizerAPOInstallPath() & "\Configurator.exe","",EqualizerAPOInstallPath())
-		WriteToLog("Configurator started (selected device " & $Device & (StringLen($DeviceGUID) > 0 ? " " & $DeviceGUID : "") + ")")
-		Return
+
+	Local $DeviceGUI = GUICreate("Dispositivos do System Sound",460,96+$Count*22,-1,-1,BitOR($WS_CAPTION,$WS_SYSMENU),-1,$GUI)
+	GUICtrlCreateLabel("Marque as sa" & ChrW(237) & "das que devem passar pelo equalizador.",12,10,436,18)
+	Local $Checks[$Count]
+	For $Index = 0 To $Count-1
+		$Checks[$Index] = GUICtrlCreateCheckbox($Devices[$Index][1] & ($Devices[$Index][3] ? "  (Equalizer APO original instalado)" : ""),12,34+$Index*22,436,20)
+		If $Devices[$Index][2] Then GUICtrlSetState(-1,$GUI_CHECKED)
+	Next
+	Local $Apply = GUICtrlCreateButton("Aplicar",276,52+$Count*22,84,28)
+	Local $Cancel = GUICtrlCreateButton("Cancelar",366,52+$Count*22,84,28)
+	GUISetState(@SW_SHOW,$DeviceGUI)
+
+	Local $Install = "",$Uninstall = "",$Message
+	While True
+		$Message = GUIGetMsg()
+		If $Message = $GUI_EVENT_CLOSE Or $Message = $Cancel Then ExitLoop
+		If $Message = $Apply Then
+			For $Index = 0 To $Count-1
+				If BitAND(GUICtrlRead($Checks[$Index]),$GUI_CHECKED) = $GUI_CHECKED Then
+					If Not $Devices[$Index][2] Then $Install &= " " & $Devices[$Index][0]
+				ElseIf $Devices[$Index][2] Then
+					$Uninstall &= " " & $Devices[$Index][0]
+				EndIf
+			Next
+			ExitLoop
+		EndIf
+	WEnd
+	GUIDelete($DeviceGUI)
+
+	Local $Result
+	If $Uninstall <> "" Then
+		$Result = ShellExecuteWait($Tool,"uninstall" & $Uninstall,EqualizerAPOInstallPath(),"runas",@SW_HIDE)
+		WriteToLog("Engine removed from devices" & $Uninstall & " (" & $Result & ")")
+	EndIf
+	If $Install <> "" Then
+		$Result = ShellExecuteWait($Tool,"install" & $Install,EqualizerAPOInstallPath(),"runas",@SW_HIDE)
+		WriteToLog("Engine installed on devices" & $Install & " (" & $Result & ")")
+		If $Result = 3 Then
+			MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONWARNING),$TitleAndVersion,"O Equalizer APO original est" & ChrW(225) & " instalado nesse dispositivo." & @CRLF & "Remova-o pelo Device Selector do Equalizer APO (ou desinstale o Equalizer APO) e tente de novo.",0,$GUI)
+		ElseIf $Result <> 0 Then
+			MsgBox(BitOR($MB_TOPMOST,$MB_OK,$MB_ICONWARNING),$TitleAndVersion,"N" & ChrW(227) & "o foi poss" & ChrW(237) & "vel ativar o motor (c" & ChrW(243) & "digo " & $Result & ").",0,$GUI)
+		EndIf
 	EndIf
 EndFunc
 
@@ -28398,7 +28492,7 @@ EndFunc
 
 Func OpusExportPreset()
 	Local $Name = StringReplace($SelectedConfiguration,"*","")
-	If $Name = "" Then $Name = "Equalizer Opus"
+	If $Name = "" Then $Name = $ShortTitle
 	Local $File = FileSaveDialog(OpusText("Exportar preset","Export preset"),@MyDocumentsDir, _
 		"Peace preset (*.peace)",BitOR($FD_PATHMUSTEXIST,$FD_PROMPTOVERWRITE),FileAddExtension($Name,$FileExtension),$GUI)
 	If @error Then Return
@@ -30017,15 +30111,6 @@ Func SaveFile($File,$Key = "",$ConfigurationId = "",$Description = "",$WebPage =
 EndFunc
 
 Func CopyFilterFile()									; copy to Equalizer APO config directory to activate
-	If Not $OpusPreview And OriginalPeaceIsRunning() Then
-		$ConfigWriteError = True
-		If $MainProgramErrorLabel <> 0 Then
-			GUICtrlSetData($MainProgramErrorLabel,"Feche o Peace para aplicar os ajustes.")
-			GUICtrlSetState($MainProgramLabel,$GUI_HIDE)
-			GUICtrlSetState($MainProgramErrorLabel,$GUI_SHOW)
-		EndIf
-		Return
-	EndIf
 	Local $FileHandle, $TimerHandle = TimerInit()
 
 	Do	; check if Equalizer APO is reading
