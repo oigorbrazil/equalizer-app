@@ -1,5 +1,6 @@
 #include "EqualizerCore.h"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -43,9 +44,45 @@ int main(int argc, char** argv)
         require(std::abs(measuredGain(flat, 48000, 1000)) < 0.01, "Flat preset must have unity gain");
         flat.preamp = -6;
         require(std::abs(measuredGain(flat, 48000, 1000) + 6) < 0.01, "Preamp attenuation was incorrect");
+        // A +6 dB band gets 6 dB of automatic headroom: the boosted frequency stays
+        // at unity and everything else drops by 6 dB, keeping the same curve.
         opus::Preset peak{0, {{1000, 6, 1.41}}};
-        require(std::abs(measuredGain(peak, 48000, 1000) - 6) < 0.01, "Peaking gain was incorrect");
-        require(std::abs(measuredGain(peak, 44100, 1000) - 6) < 0.01, "Peaking gain was incorrect at 44.1 kHz");
+        require(std::abs(measuredGain(peak, 48000, 1000)) < 0.05, "Automatic headroom did not cancel the peak");
+        require(std::abs(measuredGain(peak, 44100, 1000)) < 0.05, "Automatic headroom was incorrect at 44.1 kHz");
+        require(std::abs(measuredGain(peak, 48000, 100) + 6) < 0.1, "The peaking curve was not preserved");
+        opus::Preset cut{0, {{1000, -6, 1.41}}};
+        require(std::abs(measuredGain(cut, 48000, 1000) + 6) < 0.01, "Cuts must not change the headroom");
+
+        // Heavy bass boost on a full-scale bass tone: nothing may be chopped.
+        opus::Preset bass{0, {{60, 12, 1.41}, {120, 9, 1.41}}};
+        {
+            opus::Equalizer equalizer;
+            equalizer.configure(bass, 48000);
+            double peakOut = 0;
+            for (unsigned i = 0; i < 48000; ++i) {
+                if (i % 256 == 0)
+                    equalizer.beginBlock();
+                const float signal = static_cast<float>(0.99 * std::sin(i * 70 * 2 * std::numbers::pi / 48000));
+                const auto out = equalizer.process({signal, signal});
+                if (i > 24000)
+                    peakOut = std::max(peakOut, double(std::abs(out.left)));
+            }
+            require(peakOut < 0.95, "Bass boost still reached full scale");
+        }
+
+        // Positive preamp past full scale is rounded by the limiter, never above 1.
+        opus::Preset loud{12, {}};
+        {
+            opus::Equalizer equalizer;
+            equalizer.configure(loud, 48000);
+            equalizer.beginBlock();
+            float previous = 0;
+            for (int i = 0; i <= 100; ++i) {
+                const float out = equalizer.process({i / 100.0f, 0}).left;
+                require(out <= 1.0f && out >= previous, "Limiter must stay within full scale and keep order");
+                previous = out;
+            }
+        }
         peak.bands[0].enabled = false;
         require(std::abs(measuredGain(peak, 48000, 1000)) < 0.01, "Disabled filters must pass the signal");
 
