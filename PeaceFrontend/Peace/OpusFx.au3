@@ -8,9 +8,9 @@ Global Const $OpusFxAccent = 0x3FB6FF				; System Sound accent color (RGB); chan
 Global Const $OpusFxWindowColor = 0x181818,$OpusFxOuterColor = 0x131313,$OpusFxPanelColor = 0x0F0F0F
 ; layout
 Global Const $OpusFxCurve[4] = [40,132,960,120]			; x, y, width, height
-Global Const $OpusFxBands[4] = [40,268,960,256]
-Global Const $OpusFxBandLeft = 97,$OpusFxBandRight = 943,$OpusFxZeroY = 375,$OpusFxSpan = 74
-Global Const $OpusFxLabelY = 468,$OpusFxKnobY = 502,$OpusFxKnobRadius = 12
+Global Const $OpusFxBands[4] = [40,268,960,257]
+; band columns: 16 px margins, a dashed slider of 180 px (216 px without knobs), thumb radius 8, then the label and a 36 px knob
+Global Const $OpusFxColumnMargin = 16,$OpusFxSliderTop = 276,$OpusFxThumb = 8,$OpusFxKnobLimit = 10
 Global Const $OpusFxPower[3] = [1000,26,11]				; center x, center y, radius
 Global Const $OpusFxMenu[4] = [146,12,30,28]
 
@@ -94,10 +94,32 @@ Func OpusFxBandCount()
 	Return $dBSlidersMax
 EndFunc
 
+Func OpusFxColumn()										; width of one band column
+	Return ($OpusFxBands[2]-2*$OpusFxColumnMargin)/Max(OpusFxBandCount(),1)
+EndFunc
+
 Func OpusFxBandX($Band)
-	Local $Count = OpusFxBandCount()
-	If $Count < 2 Then Return Round(($OpusFxBandLeft+$OpusFxBandRight)/2)
-	Return Round($OpusFxBandLeft+$Band*($OpusFxBandRight-$OpusFxBandLeft)/($Count-1))
+	Return $OpusFxBands[0]+$OpusFxColumnMargin+OpusFxColumn()*($Band+0.5)
+EndFunc
+
+Func OpusFxKnobs()										; frequency knobs fit up to ten bands; past that the label is dragged instead
+	Return OpusFxBandCount() <= $OpusFxKnobLimit
+EndFunc
+
+Func OpusFxSliderHeight()
+	Return OpusFxKnobs() ? 180 : 216
+EndFunc
+
+Func OpusFxZero()										; y of 0 dB on the band sliders
+	Return $OpusFxSliderTop+OpusFxSliderHeight()/2
+EndFunc
+
+Func OpusFxSpan()										; thumb travel from 0 dB to the top
+	Return OpusFxSliderHeight()/2-$OpusFxThumb
+EndFunc
+
+Func OpusFxLabelY()
+	Return $OpusFxSliderTop+OpusFxSliderHeight()+6
 EndFunc
 
 Func OpusFxGain($Band)
@@ -223,13 +245,13 @@ Func OpusFxInput($Window, Const ByRef $Message)		; $Message is the GUIGetMsg(1) 
 EndFunc
 
 Func OpusFxHit($X,$Y)									; start a drag on the control under the mouse
-	Local $Count = OpusFxBandCount(),$Half = $Count > 1 ? ($OpusFxBandRight-$OpusFxBandLeft)/($Count-1)/2 : 30
+	Local $Count = OpusFxBandCount(),$Half = OpusFxColumn()/2,$LabelY = OpusFxLabelY()
 	If $X >= $OpusFxBands[0] And $X <= $OpusFxBands[0]+$OpusFxBands[2] Then
 		For $Band = 0 To $Count-1
-			If Abs($X-OpusFxBandX($Band)) > Max($Half,8) Then ContinueLoop
-			If Abs($Y-$OpusFxKnobY) <= $OpusFxKnobRadius+6 Then
+			If Abs($X-OpusFxBandX($Band)) > $Half Then ContinueLoop
+			If $Y >= $LabelY-2 And $Y <= $LabelY+(OpusFxKnobs() ? 53 : 22) Then
 				$OpusFxDrag = "freq"
-			ElseIf $Y >= $OpusFxZeroY-$OpusFxSpan-16 And $Y <= $OpusFxZeroY+$OpusFxSpan+12 Then
+			ElseIf $Y >= $OpusFxSliderTop-4 And $Y <= $OpusFxSliderTop+OpusFxSliderHeight()+2 Then
 				$OpusFxDrag = "gain"
 			Else
 				Return False
@@ -248,7 +270,8 @@ Func OpusFxDragTo($X,$Y)
 	Local $Band = $OpusFxDragIndex,$Changed = False
 	Switch $OpusFxDrag
 		Case "gain"
-			$Changed = OpusFxSetGain($Band,($OpusFxZeroY-Clamp($Y,$OpusFxZeroY-$OpusFxSpan,$OpusFxZeroY+$OpusFxSpan))*$OpusFxDragRange/$OpusFxSpan)
+			Local $Zero = OpusFxZero(),$Span = OpusFxSpan()
+			$Changed = OpusFxSetGain($Band,($Zero-Clamp($Y,$Zero-$Span,$Zero+$Span))*$OpusFxDragRange/$Span)
 			ToolTip(OpusFxFrequencyText(OpusFxFrequency($Band)) & ": " & OpusFxGainText(OpusFxGain($Band)) & " dB")
 		Case "freq"										; vertical drag, 300 px cover 20 Hz to 20 kHz
 			Local $Position = Log($OpusFxDragValue/20)/Log(1000)+($OpusFxDragY-$Y)/300
@@ -429,7 +452,7 @@ Func OpusFxRedraw()
 	If Not $OpusFxActive Then Return
 	$OpusFxSignature = OpusFxStateSignature()
 	Local $Enabled = $OnOffSwitch And Not $Muted
-	Local $Accent = $Enabled ? $OpusFxAccent : 0x9A9A9A,$Dim = $Enabled ? 0x2B3A44 : 0x333333
+	Local $Accent = $Enabled ? $OpusFxAccent : 0x9A9A9A
 	Local $Bitmap = _GDIPlus_BitmapCreateFromScan0($OpusFxWidth,$OpusFxHeight)
 	Local $Graphics = _GDIPlus_ImageGetGraphicsContext($Bitmap)
 	_GDIPlus_GraphicsSetSmoothingMode($Graphics,$GDIP_SMOOTHINGMODE_HIGHQUALITY)
@@ -474,45 +497,67 @@ Func OpusFxRedraw()
 	OpusFxText($Graphics,"+" & $Range & " dB",$OpusFxCurve[0]+$OpusFxCurve[2]-90,$OpusFxCurve[1]+4,82,16,2,0x6A6A6A,2)
 	OpusFxText($Graphics,ChrW(8722) & $Range & " dB",$OpusFxCurve[0]+$OpusFxCurve[2]-90,$OpusFxCurve[1]+$OpusFxCurve[3]-20,82,16,2,0x6A6A6A,2)
 
-	; band editor
-	OpusFxRoundRect($Graphics,$OpusFxBands[0],$OpusFxBands[1],$OpusFxBands[2],$OpusFxBands[3],6,$OpusFxPanelColor)
-	Local $Count = OpusFxBandCount(),$Nodes[$Count+1][2]
+	; band editor: dashed slider tracks, a thin line through the thumbs with a fading fill, labels and knobs
+	OpusFxRoundRect($Graphics,$OpusFxBands[0],$OpusFxBands[1],$OpusFxBands[2],$OpusFxBands[3],8,$OpusFxPanelColor)
+	Local $Count = OpusFxBandCount(),$Nodes[$Count+1][2],$Column = OpusFxColumn(),$Knobs = OpusFxKnobs()
+	Local $Top = $OpusFxSliderTop,$Bottom = $OpusFxSliderTop+OpusFxSliderHeight(),$Zero = OpusFxZero(),$Span = OpusFxSpan(),$LabelY = OpusFxLabelY()
 	$Nodes[0][0] = $Count
+	Local $Track = _GDIPlus_LineBrushCreate(0,$Top,0,$Bottom,0x66000000+$Accent,0x66F3F3F3,1)
+	$Pen = _GDIPlus_PenCreate2($Track,1)
+	_GDIPlus_PenSetDashStyle($Pen,$GDIP_DASHSTYLECUSTOM)
+	Local $Dashes = DllStructCreate("float[2]")
+	DllStructSetData($Dashes,1,5,1)
+	DllStructSetData($Dashes,1,2,2)
+	DllCall($__g_hGDIPDll,"int","GdipSetPenDashArray","handle",$Pen,"struct*",$Dashes,"int",2)
 	For $Band = 0 To $Count-1
-		Local $BandX = OpusFxBandX($Band)
-		OpusFxDashedLine($Graphics,$BandX,$OpusFxZeroY-$OpusFxSpan,$BandX,$OpusFxZeroY+$OpusFxSpan,0x2E2E2E)
-		$Nodes[$Band+1][0] = $BandX
-		$Nodes[$Band+1][1] = $OpusFxZeroY-Clamp(OpusFxGain($Band)/$Range,-1,1)*$OpusFxSpan
+		$Nodes[$Band+1][0] = OpusFxBandX($Band)
+		$Nodes[$Band+1][1] = $Zero-Clamp(OpusFxGain($Band)/$Range,-1,1)*$Span
+		_GDIPlus_GraphicsDrawLine($Graphics,$Nodes[$Band+1][0],$Top,$Nodes[$Band+1][0],$Bottom,$Pen)
 	Next
-	OpusFxDashedLine($Graphics,$OpusFxBands[0]+20,$OpusFxZeroY,$OpusFxBands[0]+$OpusFxBands[2]-20,$OpusFxZeroY,0x262626)
+	_GDIPlus_PenDispose($Pen)
+	_GDIPlus_BrushDispose($Track)
 	If $Count > 0 Then
-		OpusFxFillUnder($Graphics,$Nodes,$Count,$OpusFxZeroY+$OpusFxSpan,$OpusFxZeroY-$OpusFxSpan,$Accent)
-		$Pen = _GDIPlus_PenCreate(0xFF000000+$Accent,2)
+		Local $Path = _GDIPlus_PathCreate(),$Outline[$Count+3][2]
+		$Outline[0][0] = $Count+2
+		For $Band = 1 To $Count
+			$Outline[$Band][0] = $Nodes[$Band][0]
+			$Outline[$Band][1] = $Nodes[$Band][1]
+		Next
+		$Outline[$Count+1][0] = $Nodes[$Count][0]
+		$Outline[$Count+1][1] = $Bottom-$OpusFxThumb
+		$Outline[$Count+2][0] = $Nodes[1][0]
+		$Outline[$Count+2][1] = $Bottom-$OpusFxThumb
+		_GDIPlus_PathAddPolygon($Path,$Outline)
+		Local $Fade = _GDIPlus_LineBrushCreate(0,$Top,0,$Bottom+1,0x57000000+$Accent,0x00000000+$Accent,1)
+		_GDIPlus_GraphicsFillPath($Graphics,$Path,$Fade)
+		_GDIPlus_BrushDispose($Fade)
+		_GDIPlus_PathDispose($Path)
+		$Pen = _GDIPlus_PenCreate(0xFF000000+$Accent,1)
 		If $Count > 1 Then OpusFxPolyline($Graphics,$Nodes,$Pen)
 		_GDIPlus_PenDispose($Pen)
 	EndIf
-	Local $Small = $Count > 16,$Ring = _GDIPlus_PenCreate(0xFF000000+$Accent,2.5),$Hole = _GDIPlus_BrushCreateSolid(0xFF000000)
-	Local $Step = $Count > 1 ? ($OpusFxBandRight-$OpusFxBandLeft)/($Count-1) : 60,$NodeRadius = $Small ? 5 : 7
-	Local $KnobRadius = Min($OpusFxKnobRadius,Floor($Step/2)-3)
+	Local $Fill = _GDIPlus_BrushCreateSolid(0xFF000000+$Accent),$Glow = _GDIPlus_BrushCreateSolid(0x2E000000+$Accent),$Focus = _GDIPlus_BrushCreateSolid(0x1A000000+$Accent)
 	For $Band = 0 To $Count-1
-		$BandX = $Nodes[$Band+1][0]
-		Local $NodeY = $Nodes[$Band+1][1],$Gain = OpusFxGain($Band)
-		Local $Active = $OpusFxDrag <> "" And $OpusFxDragIndex = $Band
-		_GDIPlus_GraphicsFillEllipse($Graphics,$BandX-$NodeRadius,$NodeY-$NodeRadius,2*$NodeRadius,2*$NodeRadius,$Hole)
-		_GDIPlus_GraphicsDrawEllipse($Graphics,$BandX-$NodeRadius,$NodeY-$NodeRadius,2*$NodeRadius,2*$NodeRadius,$Ring)
-		If $Active Then
-			Local $Dot = _GDIPlus_BrushCreateSolid(0xFF000000+$Accent)
-			_GDIPlus_GraphicsFillEllipse($Graphics,$BandX-3,$NodeY-3,6,6,$Dot)
-			_GDIPlus_BrushDispose($Dot)
+		Local $BandX = $Nodes[$Band+1][0],$NodeY = $Nodes[$Band+1][1],$Gain = OpusFxGain($Band)
+		If $OpusFxDrag <> "" And $OpusFxDragIndex = $Band Then
+			Local $FocusPath = _GDIPlus_PathCreate()
+			_GDIPlus_PathAddArc($FocusPath,$BandX-16,$Top-8,32,32,180,180)
+			_GDIPlus_PathAddArc($FocusPath,$BandX-16,$Bottom-24,32,32,0,180)
+			_GDIPlus_PathCloseFigure($FocusPath)
+			_GDIPlus_GraphicsFillPath($Graphics,$FocusPath,$Focus)
+			_GDIPlus_PathDispose($FocusPath)
 		EndIf
-		If Not $Small Or $Active Then OpusFxText($Graphics,OpusFxGainText($Gain),$BandX-30,$NodeY-$NodeRadius-20,60,16,2,$Gain = 0 ? 0x9A9A9A : 0xFFFFFF,1)
+		_GDIPlus_GraphicsFillEllipse($Graphics,$BandX-$OpusFxThumb-4,$NodeY-$OpusFxThumb-2,2*$OpusFxThumb+8,2*$OpusFxThumb+8,$Glow)
+		_GDIPlus_GraphicsFillEllipse($Graphics,$BandX-$OpusFxThumb,$NodeY-$OpusFxThumb,2*$OpusFxThumb,2*$OpusFxThumb,$Fill)
+		OpusFxText($Graphics,OpusFxGainText($Gain),$BandX-$Column/2,$NodeY-3*$OpusFxThumb-6,$Column,13,2,0xB1B1B1,1)
 		Local $Label = OpusFxFrequencyText(OpusFxFrequency($Band))
-		If $Small Then $Label = StringReplace(StringReplace($Label," kHz","k")," Hz","")
-		OpusFxText($Graphics,$Label,$BandX-$Step/2-6,$OpusFxLabelY,$Step+12,16,2,0xA8A8A8,1)
-		OpusFxKnob($Graphics,$BandX,$OpusFxKnobY,$KnobRadius,Log(Clamp(OpusFxFrequency($Band),20,20000)/20)/Log(1000),$Accent,$Dim)
+		If Not $Knobs Then $Label = StringReplace($Label," ",@CRLF)
+		OpusFxText($Graphics,$Label,$BandX-$Column/2,$LabelY,$Column,$Knobs ? 13 : 26,2,0xB1B1B1,1)
+		If $Knobs Then OpusFxKnob($Graphics,$BandX,$LabelY+13+4+18,Log(Clamp(OpusFxFrequency($Band),20,20000)/20)/Log(1000),$Accent)
 	Next
-	_GDIPlus_BrushDispose($Hole)
-	_GDIPlus_PenDispose($Ring)
+	_GDIPlus_BrushDispose($Focus)
+	_GDIPlus_BrushDispose($Glow)
+	_GDIPlus_BrushDispose($Fill)
 
 	_GDIPlus_GraphicsDispose($Graphics)
 	Local $Handle = _GDIPlus_BitmapCreateHBITMAPFromBitmap($Bitmap)
@@ -522,17 +567,20 @@ Func OpusFxRedraw()
 	If GUICtrlSendMsg($OpusFxPic,$STM_GETIMAGE,$IMAGE_BITMAP,0) <> $Handle Then _WinAPI_DeleteObject($Handle)
 EndFunc
 
-Func OpusFxKnob($Graphics,$X,$Y,$Radius,$Ratio,$Accent,$Dim)	; 270 degree arc knob with a pointer
-	If $Radius < 5 Then $Radius = 5
-	Local $Pen = _GDIPlus_PenCreate(0xFF000000+$Dim,3)
+Func OpusFxKnob($Graphics,$X,$Y,$Ratio,$Accent)		; 300 degree arc of 5 px with a round thumb at the value
+	Local Const $Radius = 13.5,$Start = 120,$Sweep = 300
+	Local $Pen = _GDIPlus_PenCreate(0x33000000+$Accent,5)
 	_GDIPlus_PenSetLineCap($Pen,2,2,2)
-	_GDIPlus_GraphicsDrawArc($Graphics,$X-$Radius,$Y-$Radius,2*$Radius,2*$Radius,135,270,$Pen)
+	_GDIPlus_GraphicsDrawArc($Graphics,$X-$Radius,$Y-$Radius,2*$Radius,2*$Radius,$Start,$Sweep,$Pen)
 	_GDIPlus_PenDispose($Pen)
-	Local $Sweep = 270*Clamp($Ratio,0,1)
-	$Pen = _GDIPlus_PenCreate(0xFF000000+$Accent,3)
-	_GDIPlus_PenSetLineCap($Pen,2,2,2)
-	If $Sweep >= 1 Then _GDIPlus_GraphicsDrawArc($Graphics,$X-$Radius,$Y-$Radius,2*$Radius,2*$Radius,135,$Sweep,$Pen)
-	Local $Angle = (135+$Sweep)*$Pi/180
-	_GDIPlus_GraphicsDrawLine($Graphics,$X+Cos($Angle)*($Radius-7),$Y+Sin($Angle)*($Radius-7),$X+Cos($Angle)*($Radius-2),$Y+Sin($Angle)*($Radius-2),$Pen)
-	_GDIPlus_PenDispose($Pen)
+	Local $Angle = $Sweep*Clamp($Ratio,0,1)
+	If $Angle >= 1 Then
+		$Pen = _GDIPlus_PenCreate(0xFF000000+$Accent,5)
+		_GDIPlus_PenSetLineCap($Pen,2,2,2)
+		_GDIPlus_GraphicsDrawArc($Graphics,$X-$Radius,$Y-$Radius,2*$Radius,2*$Radius,$Start,$Angle,$Pen)
+		_GDIPlus_PenDispose($Pen)
+	EndIf
+	Local $Radians = ($Start+$Angle)*$Pi/180,$Brush = _GDIPlus_BrushCreateSolid(0xFF000000+$Accent)
+	_GDIPlus_GraphicsFillEllipse($Graphics,$X+Cos($Radians)*$Radius-5,$Y+Sin($Radians)*$Radius-5,10,10,$Brush)
+	_GDIPlus_BrushDispose($Brush)
 EndFunc

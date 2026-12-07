@@ -31,10 +31,11 @@ const unsigned windowColor = 0x181818, outerColor = 0x131313, panelColor = 0x0F0
 const NSRect presetRect = {{40, 72}, {469, 40}};
 const NSRect deviceRect = {{529, 72}, {471, 40}};
 const NSRect curveRect = {{40, 132}, {960, 120}};
-const NSRect bandsRect = {{40, 268}, {960, 256}};
+const NSRect bandsRect = {{40, 268}, {960, 257}};
 const NSRect menuRect = {{146, 12}, {30, 28}};
-const CGFloat bandLeft = 97, bandRight = 943, zeroY = 375, span = 74;
-const CGFloat labelY = 468, knobY = 502, knobRadius = 12;
+// band columns: 16 pt margins, a dashed slider of 180 pt (216 pt without knobs), thumb radius 8, then the label and a 36 pt knob
+const CGFloat columnMargin = 16, sliderTop = 276, thumbRadius = 8;
+const std::size_t knobLimit = 10;
 const CGFloat powerX = 1000, powerY = 26, powerRadius = 11;
 
 NSColor* gray(unsigned hex, CGFloat alpha = 1)
@@ -153,31 +154,37 @@ void fillUnder(NSBezierPath* line, CGFloat base, CGFloat top, unsigned color)
 }
 
 // 270 degree arc knob with a pointer (angles in the flipped view turn clockwise).
-void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, unsigned dim)
+void drawKnob(NSPoint centre, double ratio, unsigned accent)
 {
-    radius = std::max<CGFloat>(radius, 5);
+    const CGFloat radius = 13.5, start = 120, sweep = 300 * std::clamp(ratio, 0.0, 1.0);
     NSBezierPath* track = [NSBezierPath bezierPath];
-    [track appendBezierPathWithArcWithCenter:centre radius:radius startAngle:135 endAngle:405 clockwise:NO];
-    track.lineWidth = 3;
+    [track appendBezierPathWithArcWithCenter:centre radius:radius startAngle:start endAngle:start + 300 clockwise:NO];
+    track.lineWidth = 5;
     track.lineCapStyle = NSLineCapStyleRound;
-    [gray(dim) setStroke];
+    [gray(accent, 0.2) setStroke];
     [track stroke];
-    const CGFloat sweep = 270 * std::clamp(ratio, 0.0, 1.0);
-    [gray(accent) setStroke];
+    [gray(accent) set];
     if (sweep >= 1) {
         NSBezierPath* value = [NSBezierPath bezierPath];
-        [value appendBezierPathWithArcWithCenter:centre radius:radius startAngle:135 endAngle:135 + sweep clockwise:NO];
-        value.lineWidth = 3;
+        [value appendBezierPathWithArcWithCenter:centre radius:radius startAngle:start endAngle:start + sweep clockwise:NO];
+        value.lineWidth = 5;
         value.lineCapStyle = NSLineCapStyleRound;
         [value stroke];
     }
-    const CGFloat angle = (135 + sweep) * std::numbers::pi / 180;
-    NSBezierPath* pointer = [NSBezierPath bezierPath];
-    [pointer moveToPoint:NSMakePoint(centre.x + std::cos(angle) * (radius - 7), centre.y + std::sin(angle) * (radius - 7))];
-    [pointer lineToPoint:NSMakePoint(centre.x + std::cos(angle) * (radius - 2), centre.y + std::sin(angle) * (radius - 2))];
-    pointer.lineWidth = 3;
-    pointer.lineCapStyle = NSLineCapStyleRound;
-    [pointer stroke];
+    const CGFloat angle = (start + sweep) * std::numbers::pi / 180;
+    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(centre.x + std::cos(angle) * radius - 5, centre.y + std::sin(angle) * radius - 5, 10, 10)] fill];
+}
+
+// Dashed slider track (5 on, 2 off) fading from the accent at the top to near white at the bottom.
+void sliderTrack(CGFloat x, CGFloat top, CGFloat bottom, unsigned accent)
+{
+    NSColor* high = gray(accent, 0.4);
+    NSColor* low = gray(0xF3F3F3, 0.4);
+    for (CGFloat y = top; y < bottom; y += 7) {
+        const CGFloat end = std::min(y + 5, bottom);
+        [[high blendedColorWithFraction:(y - top) / std::max<CGFloat>(bottom - top, 1) ofColor:low] setFill];
+        NSRectFillUsingOperation(NSMakeRect(x - 0.5, y, 1, end - y), NSCompositingOperationSourceOver);
+    }
 }
 }
 
@@ -256,13 +263,20 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
 
 - (std::size_t)count { return _preset ? _preset->bands.size() : 0; }
 
-- (CGFloat)bandX:(std::size_t)band
-{
-    const std::size_t count = self.count;
-    if (count < 2)
-        return (bandLeft + bandRight) / 2;
-    return std::round(bandLeft + band * (bandRight - bandLeft) / (count - 1));
-}
+- (CGFloat)column { return (NSWidth(bandsRect) - 2 * columnMargin) / std::max<std::size_t>(self.count, 1); }
+
+- (CGFloat)bandX:(std::size_t)band { return NSMinX(bandsRect) + columnMargin + self.column * (band + 0.5); }
+
+// Frequency knobs fit up to ten bands; past that the label is dragged instead.
+- (BOOL)knobs { return self.count <= knobLimit; }
+
+- (CGFloat)sliderHeight { return self.knobs ? 180 : 216; }
+
+- (CGFloat)zero { return sliderTop + self.sliderHeight / 2; }
+
+- (CGFloat)span { return self.sliderHeight / 2 - thumbRadius; }
+
+- (CGFloat)labelY { return sliderTop + self.sliderHeight + 6; }
 
 - (double)range
 {
@@ -296,14 +310,14 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
 - (BOOL)hit:(NSPoint)point
 {
     const std::size_t count = self.count;
-    const CGFloat half = count > 1 ? (bandRight - bandLeft) / (count - 1) / 2 : 30;
+    const CGFloat half = self.column / 2, labelY = self.labelY;
     if (point.x >= bandsRect.origin.x && point.x <= NSMaxX(bandsRect)) {
         for (std::size_t band = 0; band < count; ++band) {
-            if (std::abs(point.x - [self bandX:band]) > std::max<CGFloat>(half, 8))
+            if (std::abs(point.x - [self bandX:band]) > half)
                 continue;
-            if (std::abs(point.y - knobY) <= knobRadius + 6)
+            if (point.y >= labelY - 2 && point.y <= labelY + (self.knobs ? 53 : 22))
                 _drag = 2;
-            else if (point.y >= zeroY - span - 16 && point.y <= zeroY + span + 12)
+            else if (point.y >= sliderTop - 4 && point.y <= sliderTop + self.sliderHeight + 2)
                 _drag = 1;
             else
                 return NO;
@@ -320,8 +334,10 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
 - (BOOL)dragTo:(NSPoint)point
 {
     switch (_drag) {
-    case 1:
-        return [self setGain:_index value:(zeroY - std::clamp(point.y, zeroY - span, zeroY + span)) * _range / span];
+    case 1: {
+        const CGFloat zero = self.zero, span = self.span;
+        return [self setGain:_index value:(zero - std::clamp(point.y, zero - span, zero + span)) * _range / span];
+    }
     case 2: {
         const double position = std::log(_startValue / 20) / std::log(1000.0) + (_startY - point.y) / 300;
         return [self setFrequency:_index value:20 * std::pow(1000.0, std::clamp(position, 0.0, 1.0))];
@@ -408,7 +424,6 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
     if (!_preset)
         return;
     const unsigned accent = _running ? accentColor : 0x9A9A9A;
-    const unsigned dim = _running ? 0x2B3A44 : 0x333333;
 
     // header: name, menu, status and power
     drawText(@"System Sound", NSMakeRect(20, 10, 130, 32), 15, NSFontWeightSemibold, 0xFFFFFF, NSTextAlignmentLeft);
@@ -457,52 +472,46 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
     drawText(top, NSMakeRect(NSMaxX(curveRect) - 90, NSMinY(curveRect) + 4, 82, 16), 10, NSFontWeightRegular, 0x6A6A6A, NSTextAlignmentRight);
     drawText(bottom, NSMakeRect(NSMaxX(curveRect) - 90, NSMaxY(curveRect) - 20, 82, 16), 10, NSFontWeightRegular, 0x6A6A6A, NSTextAlignmentRight);
 
-    // band editor
-    roundRect(bandsRect, 6, panelColor);
+    // band editor: dashed slider tracks, a thin line through the thumbs with a fading fill, labels and knobs
+    roundRect(bandsRect, 8, panelColor);
     const std::size_t count = self.count;
-    const CGFloat step = count > 1 ? (bandRight - bandLeft) / (count - 1) : 60;
-    const bool small = count > 16;
+    const CGFloat column = self.column, top = sliderTop, bottom = sliderTop + self.sliderHeight;
+    const CGFloat zero = self.zero, span = self.span, labelY = self.labelY;
+    const BOOL knobs = self.knobs;
     NSBezierPath* nodes = [NSBezierPath bezierPath];
     for (std::size_t band = 0; band < count; ++band) {
         const CGFloat x = [self bandX:band];
-        dashedLine(NSMakePoint(x, zeroY - span), NSMakePoint(x, zeroY + span), 0x2E2E2E);
-        const NSPoint node = NSMakePoint(x, zeroY - std::clamp(_preset->bands[band].gain / range, -1.0, 1.0) * span);
+        sliderTrack(x, top, bottom, accent);
+        const NSPoint node = NSMakePoint(x, zero - std::clamp(_preset->bands[band].gain / range, -1.0, 1.0) * span);
         band ? [nodes lineToPoint:node] : [nodes moveToPoint:node];
     }
-    dashedLine(NSMakePoint(NSMinX(bandsRect) + 20, zeroY), NSMakePoint(NSMaxX(bandsRect) - 20, zeroY), 0x262626);
     if (count) {
-        fillUnder(nodes, zeroY + span, zeroY - span, accent);
+        fillUnder(nodes, bottom - thumbRadius, top, accent);
         if (count > 1) {
             [gray(accent) setStroke];
-            nodes.lineWidth = 2;
+            nodes.lineWidth = 1;
             [nodes stroke];
         }
     }
-    const CGFloat nodeRadius = small ? 5 : 7;
-    const CGFloat knob = std::min<CGFloat>(knobRadius, std::floor(step / 2) - 3);
     for (std::size_t band = 0; band < count; ++band) {
         const opus::Band& value = _preset->bands[band];
         const CGFloat x = [self bandX:band];
-        const CGFloat y = zeroY - std::clamp(value.gain / range, -1.0, 1.0) * span;
-        const bool active = _drag && _index == band && _drag != 3;
-        NSBezierPath* ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x - nodeRadius, y - nodeRadius, 2 * nodeRadius, 2 * nodeRadius)];
-        [NSColor.blackColor setFill];
-        [ring fill];
-        ring.lineWidth = 2.5;
-        [gray(accent) setStroke];
-        [ring stroke];
-        if (active) {
-            [gray(accent) setFill];
-            [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x - 3, y - 3, 6, 6)] fill];
+        const CGFloat y = zero - std::clamp(value.gain / range, -1.0, 1.0) * span;
+        if (_drag && _index == band) {
+            [gray(accent, 0.1) setFill];
+            [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x - 16, top - 8, 32, bottom - top + 16) xRadius:16 yRadius:16] fill];
         }
-        if (!small || active)
-            drawText(gainText(value.gain), NSMakeRect(x - 30, y - nodeRadius - 20, 60, 16), 10.5, NSFontWeightRegular,
-                value.gain == 0 ? 0x9A9A9A : 0xFFFFFF, NSTextAlignmentCenter);
+        [gray(accent, 0.18) setFill];
+        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x - thumbRadius - 4, y - thumbRadius - 2, 2 * thumbRadius + 8, 2 * thumbRadius + 8)] fill];
+        [gray(accent) setFill];
+        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x - thumbRadius, y - thumbRadius, 2 * thumbRadius, 2 * thumbRadius)] fill];
+        drawText(gainText(value.gain), NSMakeRect(x - column / 2, y - 3 * thumbRadius - 6, column, 13), 10.5, NSFontWeightRegular, 0xB1B1B1, NSTextAlignmentCenter);
         NSString* label = frequencyText(value.frequency);
-        if (small)
-            label = [[label stringByReplacingOccurrencesOfString:@" kHz" withString:@"k"] stringByReplacingOccurrencesOfString:@" Hz" withString:@""];
-        drawText(label, NSMakeRect(x - step / 2 - 6, labelY, step + 12, 16), 10.5, NSFontWeightRegular, 0xA8A8A8, NSTextAlignmentCenter);
-        drawKnob(NSMakePoint(x, knobY), knob, std::log(std::clamp(value.frequency, 20.0, 20000.0) / 20) / std::log(1000.0), accent, dim);
+        if (!knobs)
+            label = [label stringByReplacingOccurrencesOfString:@" " withString:@"\n"];
+        drawText(label, NSMakeRect(x - column / 2, labelY, column, knobs ? 13 : 26), 10.5, NSFontWeightRegular, 0xB1B1B1, NSTextAlignmentCenter);
+        if (knobs)
+            drawKnob(NSMakePoint(x, labelY + 13 + 4 + 18), std::log(std::clamp(value.frequency, 20.0, 20000.0) / 20) / std::log(1000.0), accent);
     }
 }
 @end
