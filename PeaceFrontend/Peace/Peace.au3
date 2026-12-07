@@ -12463,19 +12463,25 @@ Func Equalizer()
 					$Write = True
 				Case 2
 					Local $FxHasPreset = _GUICtrlComboBox_GetCurSel($OpusPresetPicker) > 0
-					Local $FxMenu[10][2] = [[$Save,$Text[220]],[$FxHasPreset ? $Rename : 0,$Text[240]],[$FxHasPreset ? $Delete : 0,$Text[260]], _
+					Local $FxMenu[9][2] = [[$Save,$Text[220]],[$FxHasPreset ? $Rename : 0,$Text[240]],[$FxHasPreset ? $Delete : 0,$Text[260]], _
 						[$ImportButton,OpusText("Importar...","Import...")],[$ExportPeace,OpusText("Exportar .peace...","Export .peace...")], _
 						[$AddConfigurationsButton,OpusText("Presets de f" & ChrW(225) & "brica","Factory presets")], _
-						[$ExpertMode,OpusText("Modo avan" & ChrW(231) & "ado","Advanced mode")],[$OpusFxColorItem,OpusText("Cor de destaque...","Accent color...")], _
+						[$ExpertMode,OpusText("Modo avan" & ChrW(231) & "ado","Advanced mode")], _
 						[$Settings,$Text[800] & "..."],[$About,$Text[750]]]
 					$aMsg[0] = OpusPopup($OpusFxMenuAnchor,$FxMenu)
 					OpusFxGuardNow()
 					$aMsg[1] = $aMsg[0] ? $GUI : 0				; a dismissed menu is no event (ID 0 matches controls missing here)
-					If $aMsg[0] = $OpusFxColorItem Then
-						OpusFxPickAccent($GUI)
-						OpusFxGuardNow()
-						$aMsg[0] = 0								; no event: a control of this window that does not exist here also has ID 0
-						$aMsg[1] = 0
+					If $aMsg[0] = $Settings Then					; the simple mode has its own settings window
+						$aMsg[0] = OpusSettings($GUI,$AddConfigurationsButton)
+						$aMsg[1] = $aMsg[0] ? $GUI : 0
+						If $OpusSetActivate <> "" And $OpusSetActivate <> GUICtrlRead($OpusPresetPicker) Then	; a preset was linked to the current output: apply it now
+							Local $LinkedIndex = _GUICtrlComboBox_FindStringExact($OpusPresetPicker,$OpusSetActivate)
+							If $LinkedIndex > 0 Then
+								_GUICtrlComboBox_SetCurSel($OpusPresetPicker,$LinkedIndex)
+								$aMsg[0] = $OpusPresetPicker
+								$aMsg[1] = $GUI
+							EndIf
+						EndIf
 					EndIf
 				Case 3
 					$aMsg[0] = $OnSwitch
@@ -12485,6 +12491,13 @@ Func Equalizer()
 				Case 5
 					$aMsg[0] = $GUI_EVENT_CLOSE
 					$aMsg[1] = $GUI
+				Case 6											; filter type of a band
+					If OpusFxPickFilter($GUI,$OpusFxFilterBand) Then
+						SetTips()
+						$Write = True
+					EndIf
+					$aMsg[0] = 0
+					$aMsg[1] = 0
 			EndSwitch
 		EndIf
 		If $aMsg[1] = $GUI Then
@@ -28898,7 +28911,12 @@ Func OpusDrawRail($Graphics,$X,$Y,$Width,$Height,$Value,$Vertical,$Enabled,$High
 	_GDIPlus_BitmapDispose($Bitmap)
 EndFunc
 
-Func OpusPopup($Button, Const ByRef $Actions)
+Func OpusPopup($Button, Const ByRef $Actions)			; dark popup menu below a control; returns the chosen action ID or 0
+	Local $Rect = _WinAPI_GetWindowRect(GUICtrlGetHandle($Button))
+	Return OpusPopupAt(DllStructGetData($Rect,"Left"),DllStructGetData($Rect,"Bottom"),$Actions)
+EndFunc
+
+Func OpusPopupAt($X,$Y, Const ByRef $Actions)			; dark popup menu at a screen point; returns the chosen action ID or 0
 	Local $Menu = _GUICtrlMenu_CreatePopup()
 	Local $Dark = $Skin = $OpusGlassSkin And Not $VisualImpaired And Not $SkinButtons
 	If $Dark Then
@@ -28915,8 +28933,7 @@ Func OpusPopup($Button, Const ByRef $Actions)
 		EndIf
 		$Item += 1
 	Next
-	Local $Rect = _WinAPI_GetWindowRect(GUICtrlGetHandle($Button))
-	Local $Selection = _GUICtrlMenu_TrackPopupMenu($Menu,$GUI,DllStructGetData($Rect,"Left"),DllStructGetData($Rect,"Bottom"),1,1,3)
+	Local $Selection = _GUICtrlMenu_TrackPopupMenu($Menu,$GUI,$X,$Y,1,1,3)
 	_GUICtrlMenu_DestroyMenu($Menu)
 	If $Dark Then
 		GUIRegisterMsg($WM_MEASUREITEM,"")
