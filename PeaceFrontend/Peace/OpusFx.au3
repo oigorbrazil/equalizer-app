@@ -1,23 +1,30 @@
-﻿; System Sound simple mode: one window drawn with GDI+ (header, preset and device pickers,
-; response curve, effects panel and band editor). The legacy controls of the main window stay
+﻿; System Sound simple mode: one borderless window drawn with GDI+ (title bar, preset and device pickers,
+; response visualizer and band editor) laid out with the FxSound window measures. The legacy controls of the main window stay
 ; alive off screen and keep holding the values, so writing the configuration is unchanged.
 #include-once
 
-Global Const $OpusFxWidth = 1040,$OpusFxHeight = 560
-Global Const $OpusFxAccent = 0x3FB6FF				; System Sound accent color (RGB); change it only here
+; window: title bar of 56 px and a divider, content of 511 px, bottom margin of 21 px (the corner radius)
+Global Const $OpusFxWidth = 1040,$OpusFxHeight = 589,$OpusFxTitleHeight = 56,$OpusFxCorner = 21
+Global Const $OpusFxDefaultAccent = 0x3FB6FF			; default accent color (RGB); the user picks another in the menu
+Global $OpusFxAccent = $OpusFxDefaultAccent
 Global Const $OpusFxWindowColor = 0x181818,$OpusFxOuterColor = 0x131313,$OpusFxPanelColor = 0x0F0F0F
-; layout
-Global Const $OpusFxCurve[4] = [40,132,960,120]			; x, y, width, height
-Global Const $OpusFxBands[4] = [40,268,960,257]
+; layout (x, y, width, height)
+Global Const $OpusFxOuter[4] = [20,73,1000,487]
+Global Const $OpusFxPickerY = 89
+Global Const $OpusFxCurve[4] = [40,149,960,120]
+Global Const $OpusFxBands[4] = [40,285,960,257]
 ; band columns: 16 px margins, a dashed slider of 180 px (216 px without knobs), thumb radius 8, then the label and a 36 px knob
-Global Const $OpusFxColumnMargin = 16,$OpusFxSliderTop = 276,$OpusFxThumb = 8,$OpusFxKnobLimit = 10
-Global Const $OpusFxPower[3] = [1000,26,11]				; center x, center y, radius
-Global Const $OpusFxMenu[4] = [146,12,30,28]
+Global Const $OpusFxColumnMargin = 16,$OpusFxSliderTop = 293,$OpusFxThumb = 8,$OpusFxKnobLimit = 10
+; title bar buttons: menu after the name on the left; power, minimize and close on the right
+Global Const $OpusFxMenu[4] = [160,16,24,24]
+Global Const $OpusFxPower[3] = [917,28,10]				; center x, center y, radius
+Global Const $OpusFxMinimize[4] = [949,15,26,26]
+Global Const $OpusFxClose[4] = [995,16,24,24]
 
 Global $OpusFxActive = False,$OpusFxPic = 0,$OpusFxMenuAnchor = 0,$OpusFxSignature = "",$OpusFxCheckTimer = 0
 Global $OpusFxDrag = "",$OpusFxDragIndex = -1,$OpusFxDragY = 0,$OpusFxDragValue = 0,$OpusFxDragRange = 12
 Global $OpusFxWriteTimer = 0,$OpusFxPending = False,$OpusFxPrimary = False,$OpusFxSecondary = False,$OpusFxGuard = 0,$OpusFxCombos[0],$OpusFxLastPress = 0
-Global $OpusFxFamily = 0,$OpusFxFonts[4],$OpusFxFormats[3]
+Global $OpusFxFamily = 0,$OpusFxFonts[4],$OpusFxFormats[3],$OpusFxColorItem = 0
 
 Func OpusFxBuild($Window, Const ByRef $Keep)			; after the main window is built: hide the legacy layout and create the canvas
 	OpusFxRelease()
@@ -33,7 +40,10 @@ Func OpusFxBuild($Window, Const ByRef $Keep)			; after the main window is built:
 		If Not $Kept Then GUICtrlSetPos($Control,-4000,-4000)
 	Next
 	GUISetBkColor($OpusFxWindowColor,$Window)
-	$OpusFxMenuAnchor = GUICtrlCreateLabel("",$OpusFxMenu[0],$OpusFxMenu[1],$OpusFxMenu[2],$OpusFxMenu[3])
+	$OpusFxAccent = OpusFxReadAccent()
+	$OpusFxColorItem = GUICtrlCreateDummy()
+	DllCall("dwmapi.dll","long","DwmSetWindowAttribute","hwnd",$Window,"dword",33,"dword*",2,"dword",4)	; rounded corners on Windows 11
+	$OpusFxMenuAnchor = GUICtrlCreateLabel("",$OpusFxMenu[0],$OpusFxMenu[1]+$OpusFxMenu[3]-1,1,1)	; only places the menu: a larger label would hide the drawn icon
 	GUICtrlSetBkColor(-1,$GUI_BKCOLOR_TRANSPARENT)
 	GUICtrlSetState(-1,$GUI_DISABLE)
 	$OpusFxPic = GUICtrlCreatePic("",0,0,$OpusFxWidth,$OpusFxHeight,BitOR($SS_NOTIFY,$WS_CLIPSIBLINGS))	; enabled: a click also arrives as its control event
@@ -81,11 +91,38 @@ EndFunc
 
 Func OpusFxStyleCombo($Combo,$X,$Width)					; tall flat pickers in the header row
 	If $Combo = 0 Then Return
-	GUICtrlSetPos($Combo,$X,72,$Width,320)
+	GUICtrlSetPos($Combo,$X,$OpusFxPickerY,$Width,320)
 	GUICtrlSetFont($Combo,10.5)
 	Local $Handle = GUICtrlGetHandle($Combo)
 	_SendMessage($Handle,$CB_SETITEMHEIGHT,-1,34)
 	_SendMessage($Handle,$CB_SETITEMHEIGHT,0,26)
+EndFunc
+
+Func OpusFxReadAccent()
+	Local $Text = IniRead($IniFile,"General","Accent Color","")
+	If StringRegExp($Text,"^[0-9A-Fa-f]{6}$") Then Return Dec($Text)
+	Return $OpusFxDefaultAccent
+EndFunc
+
+Func OpusFxPickAccent($Window)							; menu item: choose the accent color, or go back to the default
+	Local $Color = _ChooseColor(2,$OpusFxAccent,2,$Window)
+	If $Color = -1 Then Return
+	$OpusFxAccent = $Color
+	IniWrite($IniFile,"General","Accent Color",Hex($Color,6))
+	OpusFxRedraw()
+EndFunc
+
+Func OpusFxBlend($From,$To,$Amount)					; mix two RGB colors
+	Local $Result = 0
+	For $Shift = 0 To 16 Step 8
+		Local $A = BitAND(BitShift($From,$Shift),0xFF),$B = BitAND(BitShift($To,$Shift),0xFF)
+		$Result = BitOR($Result,BitShift(Round($A+($B-$A)*$Amount),-$Shift))
+	Next
+	Return $Result
+EndFunc
+
+Func OpusFxInRect($X,$Y, Const ByRef $Rect)
+	Return $X >= $Rect[0] And $X <= $Rect[0]+$Rect[2] And $Y >= $Rect[1] And $Y <= $Rect[1]+$Rect[3]
 EndFunc
 
 ; ---- state -------------------------------------------------------------------------------------
@@ -213,7 +250,15 @@ Func OpusFxInput($Window, Const ByRef $Message)		; $Message is the GUIGetMsg(1) 
 			($Cursor[4] = 0 Or $Cursor[4] = $OpusFxPic Or $Cursor[4] = $OpusFxMenuAnchor) Then
 		Local $X = $Cursor[0],$Y = $Cursor[1]
 		If $PrimaryPressed And ($X-$OpusFxPower[0])^2+($Y-$OpusFxPower[1])^2 <= ($OpusFxPower[2]+6)^2 Then Return 3
-		If $PrimaryPressed And $X >= $OpusFxMenu[0] And $X <= $OpusFxMenu[0]+$OpusFxMenu[2] And $Y >= $OpusFxMenu[1] And $Y <= $OpusFxMenu[1]+$OpusFxMenu[3] Then Return 2
+		If $PrimaryPressed And OpusFxInRect($X,$Y,$OpusFxMenu) Then Return 2
+		If $PrimaryPressed And OpusFxInRect($X,$Y,$OpusFxMinimize) Then Return 4
+		If $PrimaryPressed And OpusFxInRect($X,$Y,$OpusFxClose) Then Return 5
+		If $PrimaryPressed And $Y < $OpusFxTitleHeight Then		; the title bar moves the window
+			DllCall("user32.dll","bool","ReleaseCapture")
+			_SendMessage($Window,$WM_NCLBUTTONDOWN,2,0)		; HTCAPTION
+			OpusFxGuardNow()
+			Return 0
+		EndIf
 		If OpusFxHit($X,$Y) Then
 			If $SecondaryPressed Then						; right click resets the control under the mouse
 				Local $Changed = False
@@ -429,25 +474,6 @@ Func OpusFxDashedLine($Graphics,$X1,$Y1,$X2,$Y2,$Color)
 	_GDIPlus_PenDispose($Pen)
 EndFunc
 
-Func OpusFxFillUnder($Graphics, ByRef $Points,$Count,$BaseY,$Top,$Color)	; translucent gradient under a line
-	Local $Path = _GDIPlus_PathCreate()
-	Local $Outline[$Count+3][2]
-	$Outline[0][0] = $Count+2
-	For $Index = 1 To $Count
-		$Outline[$Index][0] = $Points[$Index][0]
-		$Outline[$Index][1] = $Points[$Index][1]
-	Next
-	$Outline[$Count+1][0] = $Points[$Count][0]
-	$Outline[$Count+1][1] = $BaseY
-	$Outline[$Count+2][0] = $Points[1][0]
-	$Outline[$Count+2][1] = $BaseY
-	_GDIPlus_PathAddPolygon($Path,$Outline)
-	Local $Brush = _GDIPlus_LineBrushCreate(0,$Top,0,$BaseY+1,0x66000000+$Color,0x00000000+$Color,1)
-	_GDIPlus_GraphicsFillPath($Graphics,$Path,$Brush)
-	_GDIPlus_BrushDispose($Brush)
-	_GDIPlus_PathDispose($Path)
-EndFunc
-
 Func OpusFxRedraw()
 	If Not $OpusFxActive Then Return
 	$OpusFxSignature = OpusFxStateSignature()
@@ -459,43 +485,54 @@ Func OpusFxRedraw()
 	_GDIPlus_GraphicsSetTextRenderingHint($Graphics,4)
 	_GDIPlus_GraphicsClear($Graphics,0xFF000000+$OpusFxWindowColor)
 
-	; header: name, menu and power
-	OpusFxText($Graphics,"System Sound",20,10,130,32,0,0xFFFFFF)
+	; title bar: name and menu on the left; power, minimize and close on the right; a divider below
+	OpusFxText($Graphics,"System Sound",$OpusFxCorner,0,140,$OpusFxTitleHeight,0,0xFFFFFF)
 	Local $Pen = _GDIPlus_PenCreate(0xFFD0D0D0,2)
+	_GDIPlus_PenSetLineCap($Pen,2,2,2)
 	For $Line = 0 To 2
-		_GDIPlus_GraphicsDrawLine($Graphics,$OpusFxMenu[0]+6,$OpusFxMenu[1]+8+6*$Line,$OpusFxMenu[0]+24,$OpusFxMenu[1]+8+6*$Line,$Pen)
+		_GDIPlus_GraphicsDrawLine($Graphics,$OpusFxMenu[0]+3,$OpusFxMenu[1]+6+6*$Line,$OpusFxMenu[0]+21,$OpusFxMenu[1]+6+6*$Line,$Pen)
 	Next
+	Local $MinimizeY = $OpusFxMinimize[1]+$OpusFxMinimize[3]/2
+	_GDIPlus_GraphicsDrawLine($Graphics,$OpusFxMinimize[0]+6,$MinimizeY,$OpusFxMinimize[0]+$OpusFxMinimize[2]-6,$MinimizeY,$Pen)
 	_GDIPlus_PenDispose($Pen)
-	$Pen = _GDIPlus_PenCreate(0xFF000000+($OnOffSwitch ? $OpusFxAccent : 0x8A8A8A),2.2)
+	$Pen = _GDIPlus_PenCreate(0xFF000000+$OpusFxAccent,2)
+	_GDIPlus_PenSetLineCap($Pen,2,2,2)
+	_GDIPlus_GraphicsDrawLine($Graphics,$OpusFxClose[0]+6,$OpusFxClose[1]+6,$OpusFxClose[0]+$OpusFxClose[2]-6,$OpusFxClose[1]+$OpusFxClose[3]-6,$Pen)
+	_GDIPlus_GraphicsDrawLine($Graphics,$OpusFxClose[0]+$OpusFxClose[2]-6,$OpusFxClose[1]+6,$OpusFxClose[0]+6,$OpusFxClose[1]+$OpusFxClose[3]-6,$Pen)
+	_GDIPlus_PenDispose($Pen)
+	$Pen = _GDIPlus_PenCreate(0xFF000000+($OnOffSwitch ? $OpusFxAccent : 0xD0D0D0),2.2)
 	_GDIPlus_PenSetLineCap($Pen,2,2,2)
 	Local $R = $OpusFxPower[2]
 	_GDIPlus_GraphicsDrawArc($Graphics,$OpusFxPower[0]-$R,$OpusFxPower[1]-$R+1,2*$R,2*$R,-60,300,$Pen)
 	_GDIPlus_GraphicsDrawLine($Graphics,$OpusFxPower[0],$OpusFxPower[1]-$R-1,$OpusFxPower[0],$OpusFxPower[1]-2,$Pen)
 	_GDIPlus_PenDispose($Pen)
-	If Not $OnOffSwitch Then OpusFxText($Graphics,OpusText("Equalizador desligado","Equalizer off"),760,10,220,32,1,0x8A8A8A,2)
-
-	OpusFxRoundRect($Graphics,20,52,1000,492,8,$OpusFxOuterColor)
-	OpusFxRoundRect($Graphics,40,72,469,40,6,$SkinBoxColor)			; behind the pickers while they repaint
-	OpusFxRoundRect($Graphics,529,72,471,40,6,$SkinBoxColor)
-
-	; response curve
-	OpusFxRoundRect($Graphics,$OpusFxCurve[0],$OpusFxCurve[1],$OpusFxCurve[2],$OpusFxCurve[3],6,$OpusFxPanelColor)
-	Local $Range = OpusFxRange()
-	Local $CurveMid = $OpusFxCurve[1]+$OpusFxCurve[3]/2,$CurveHalf = $OpusFxCurve[3]/2-14
-	OpusFxDashedLine($Graphics,$OpusFxCurve[0]+20,$CurveMid,$OpusFxCurve[0]+$OpusFxCurve[2]-20,$CurveMid,0x3A3A3A)
-	Local Const $Points = 160
-	Local $Gains = OpusFxResponse($Points),$Curve[$Points+1][2]
-	$Curve[0][0] = $Points
-	For $Point = 0 To $Points-1
-		$Curve[$Point+1][0] = $OpusFxCurve[0]+20+$Point*($OpusFxCurve[2]-40)/($Points-1)
-		$Curve[$Point+1][1] = $CurveMid-Clamp($Gains[$Point]/$Range,-1,1)*$CurveHalf
-	Next
-	OpusFxFillUnder($Graphics,$Curve,$Points,$CurveMid,$CurveMid-$CurveHalf,$Accent)
-	$Pen = _GDIPlus_PenCreate(0xFF000000+$Accent,2)
-	OpusFxPolyline($Graphics,$Curve,$Pen)
+	If Not $OnOffSwitch Then OpusFxText($Graphics,OpusText("Equalizador desligado","Equalizer off"),660,0,230,$OpusFxTitleHeight,1,0x8A8A8A,2)
+	$Pen = _GDIPlus_PenCreate(0xFF000000+$OpusFxPanelColor,1)
+	_GDIPlus_GraphicsDrawLine($Graphics,0,$OpusFxTitleHeight,$OpusFxWidth,$OpusFxTitleHeight,$Pen)
 	_GDIPlus_PenDispose($Pen)
-	OpusFxText($Graphics,"+" & $Range & " dB",$OpusFxCurve[0]+$OpusFxCurve[2]-90,$OpusFxCurve[1]+4,82,16,2,0x6A6A6A,2)
-	OpusFxText($Graphics,ChrW(8722) & $Range & " dB",$OpusFxCurve[0]+$OpusFxCurve[2]-90,$OpusFxCurve[1]+$OpusFxCurve[3]-20,82,16,2,0x6A6A6A,2)
+
+	OpusFxRoundRect($Graphics,$OpusFxOuter[0],$OpusFxOuter[1],$OpusFxOuter[2],$OpusFxOuter[3],8,$OpusFxOuterColor)
+	OpusFxRoundRect($Graphics,40,$OpusFxPickerY,470,40,6,$SkinBoxColor)		; behind the pickers while they repaint
+	OpusFxRoundRect($Graphics,530,$OpusFxPickerY,470,40,6,$SkinBoxColor)
+
+	; visualizer: 4 px bars of the response, up for a boost and down for a cut; a dashed line when flat
+	OpusFxRoundRect($Graphics,$OpusFxCurve[0],$OpusFxCurve[1],$OpusFxCurve[2],$OpusFxCurve[3],8,$OpusFxPanelColor)
+	Local $Range = OpusFxRange(),$Light = OpusFxBlend($Accent,0xFFFFFF,0.45)
+	Local $CurveMid = $OpusFxCurve[1]+$OpusFxCurve[3]/2,$CurveHalf = $OpusFxCurve[3]/2-12
+	Local Const $Bars = 96
+	Local $Gains = OpusFxResponse($Bars),$BarStep = ($OpusFxCurve[2]-40)/($Bars-1)
+	Local $Up = _GDIPlus_LineBrushCreate(0,$CurveMid-$CurveHalf,0,$CurveMid+1,0xFF000000+$Accent,0xFF000000+$Light,1)
+	Local $Down = _GDIPlus_LineBrushCreate(0,$CurveMid-1,0,$CurveMid+$CurveHalf,0xFF000000+$Light,0xFF000000+$Accent,1)
+	For $Bar = 0 To $Bars-1
+		Local $BarX = $OpusFxCurve[0]+20+$Bar*$BarStep-2,$BarHeight = Max(1.5,Clamp(Abs($Gains[$Bar])/$Range,0,1)*$CurveHalf)
+		If $Gains[$Bar] >= 0 Then
+			_GDIPlus_GraphicsFillRect($Graphics,$BarX,$CurveMid-$BarHeight,4,$BarHeight,$Up)
+		Else
+			_GDIPlus_GraphicsFillRect($Graphics,$BarX,$CurveMid,4,$BarHeight,$Down)
+		EndIf
+	Next
+	_GDIPlus_BrushDispose($Down)
+	_GDIPlus_BrushDispose($Up)
 
 	; band editor: dashed slider tracks, a thin line through the thumbs with a fading fill, labels and knobs
 	OpusFxRoundRect($Graphics,$OpusFxBands[0],$OpusFxBands[1],$OpusFxBands[2],$OpusFxBands[3],8,$OpusFxPanelColor)

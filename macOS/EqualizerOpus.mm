@@ -23,20 +23,29 @@ NSString* const profilesSeeded = @"ProfilesSeeded";
 NSString* const lastUpdateCheck = @"LastUpdateCheck";
 NSString* const releasesApi = @"https://api.github.com/repos/oigorbrazil/system-sound/releases/latest";
 
-// Layout of the simple-mode window; the same numbers as the Windows canvas (OpusFx.au3).
+NSString* const savedAccent = @"AccentColor";
+
+// Layout of the simple-mode window with the FxSound window measures; the same numbers as the Windows canvas (OpusFx.au3).
+// Title bar of 56 pt and a divider, content of 511 pt, bottom margin of 21 pt.
 const CGFloat windowWidth = 1040;
-const CGFloat windowHeight = 560;
-const unsigned accentColor = 0x3FB6FF;      // System Sound accent; also $OpusFxAccent on Windows
+const CGFloat windowHeight = 589;
+const CGFloat titleHeight = 56, corner = 21;
+const unsigned defaultAccent = 0x3FB6FF;    // default accent; the user picks another in the menu
+unsigned accentColor = defaultAccent;
 const unsigned windowColor = 0x181818, outerColor = 0x131313, panelColor = 0x0F0F0F, boxColor = 0x242424;
-const NSRect presetRect = {{40, 72}, {469, 40}};
-const NSRect deviceRect = {{529, 72}, {471, 40}};
-const NSRect curveRect = {{40, 132}, {960, 120}};
-const NSRect bandsRect = {{40, 268}, {960, 257}};
-const NSRect menuRect = {{146, 12}, {30, 28}};
+const NSRect outerRect = {{20, 73}, {1000, 487}};
+const NSRect presetRect = {{40, 89}, {470, 40}};
+const NSRect deviceRect = {{530, 89}, {470, 40}};
+const NSRect curveRect = {{40, 149}, {960, 120}};
+const NSRect bandsRect = {{40, 285}, {960, 257}};
 // band columns: 16 pt margins, a dashed slider of 180 pt (216 pt without knobs), thumb radius 8, then the label and a 36 pt knob
-const CGFloat columnMargin = 16, sliderTop = 276, thumbRadius = 8;
+const CGFloat columnMargin = 16, sliderTop = 293, thumbRadius = 8;
 const std::size_t knobLimit = 10;
-const CGFloat powerX = 1000, powerY = 26, powerRadius = 11;
+// title bar buttons: menu after the name on the left; power, minimize and close on the right
+const NSRect menuRect = {{160, 16}, {24, 24}};
+const NSRect minimizeRect = {{949, 15}, {26, 26}};
+const NSRect closeRect = {{995, 16}, {24, 24}};
+const CGFloat powerX = 917, powerY = 28, powerRadius = 10;
 
 NSColor* gray(unsigned hex, CGFloat alpha = 1)
 {
@@ -257,6 +266,8 @@ void sliderTrack(CGFloat x, CGFloat top, CGFloat bottom, unsigned accent)
 }
 
 - (BOOL)isFlipped { return YES; }
+
+- (BOOL)mouseDownCanMoveWindow { return NO; }     // only the drawn title bar moves the window
 - (BOOL)acceptsFirstMouse:(NSEvent*)event { (void)event; return YES; }
 
 #pragma mark Values
@@ -360,6 +371,18 @@ void sliderTrack(CGFloat x, CGFloat top, CGFloat bottom, unsigned accent)
         [_delegate fxMenu:NSMakePoint(NSMinX(menuRect), NSMaxY(menuRect) + 4)];
         return;
     }
+    if (NSPointInRect(point, minimizeRect)) {
+        [self.window performMiniaturize:nil];
+        return;
+    }
+    if (NSPointInRect(point, closeRect)) {
+        [self.window performClose:nil];
+        return;
+    }
+    if (point.y < titleHeight) {                    // the title bar moves the window
+        [self.window performWindowDragWithEvent:event];
+        return;
+    }
     _drag = 0;
     if (![self hit:point])
         return;
@@ -425,52 +448,72 @@ void sliderTrack(CGFloat x, CGFloat top, CGFloat bottom, unsigned accent)
         return;
     const unsigned accent = _running ? accentColor : 0x9A9A9A;
 
-    // header: name, menu, status and power
-    drawText(@"System Sound", NSMakeRect(20, 10, 130, 32), 15, NSFontWeightSemibold, 0xFFFFFF, NSTextAlignmentLeft);
+    // title bar: name and menu on the left; power, minimize and close on the right; a divider below
+    drawText(@"System Sound", NSMakeRect(corner, 0, 140, titleHeight), 15, NSFontWeightSemibold, 0xFFFFFF, NSTextAlignmentLeft);
     [gray(0xD0D0D0) setStroke];
     for (int line = 0; line < 3; ++line) {
         NSBezierPath* path = [NSBezierPath bezierPath];
-        [path moveToPoint:NSMakePoint(NSMinX(menuRect) + 6, NSMinY(menuRect) + 8 + 6 * line)];
-        [path lineToPoint:NSMakePoint(NSMinX(menuRect) + 24, NSMinY(menuRect) + 8 + 6 * line)];
+        [path moveToPoint:NSMakePoint(NSMinX(menuRect) + 3, NSMinY(menuRect) + 6 + 6 * line)];
+        [path lineToPoint:NSMakePoint(NSMinX(menuRect) + 21, NSMinY(menuRect) + 6 + 6 * line)];
         path.lineWidth = 2;
+        path.lineCapStyle = NSLineCapStyleRound;
         [path stroke];
     }
+    NSBezierPath* minimize = [NSBezierPath bezierPath];
+    [minimize moveToPoint:NSMakePoint(NSMinX(minimizeRect) + 6, NSMidY(minimizeRect))];
+    [minimize lineToPoint:NSMakePoint(NSMaxX(minimizeRect) - 6, NSMidY(minimizeRect))];
+    minimize.lineWidth = 2;
+    minimize.lineCapStyle = NSLineCapStyleRound;
+    [minimize stroke];
+    NSBezierPath* close = [NSBezierPath bezierPath];
+    [close moveToPoint:NSMakePoint(NSMinX(closeRect) + 6, NSMinY(closeRect) + 6)];
+    [close lineToPoint:NSMakePoint(NSMaxX(closeRect) - 6, NSMaxY(closeRect) - 6)];
+    [close moveToPoint:NSMakePoint(NSMaxX(closeRect) - 6, NSMinY(closeRect) + 6)];
+    [close lineToPoint:NSMakePoint(NSMinX(closeRect) + 6, NSMaxY(closeRect) - 6)];
+    close.lineWidth = 2;
+    close.lineCapStyle = NSLineCapStyleRound;
+    [gray(accentColor) setStroke];
+    [close stroke];
     NSBezierPath* power = [NSBezierPath bezierPath];
     [power appendBezierPathWithArcWithCenter:NSMakePoint(powerX, powerY + 1) radius:powerRadius startAngle:-60 endAngle:240 clockwise:NO];
     [power moveToPoint:NSMakePoint(powerX, powerY - powerRadius - 1)];
     [power lineToPoint:NSMakePoint(powerX, powerY - 2)];
     power.lineWidth = 2.2;
     power.lineCapStyle = NSLineCapStyleRound;
-    [gray(_running ? accentColor : 0x8A8A8A) setStroke];
+    [gray(_running ? accentColor : 0xD0D0D0) setStroke];
     [power stroke];
     if (_status.length)
-        drawText(_status, NSMakeRect(560, 10, 420, 32), 12, NSFontWeightRegular, _statusError ? 0xFF6B6B : 0x8A8A8A, NSTextAlignmentRight);
+        drawText(_status, NSMakeRect(420, 0, 470, titleHeight), 12, NSFontWeightRegular, _statusError ? 0xFF6B6B : 0x8A8A8A, NSTextAlignmentRight);
+    [gray(panelColor) setFill];
+    NSRectFill(NSMakeRect(0, titleHeight, windowWidth, 1));
 
-    roundRect(NSMakeRect(20, 52, 1000, 492), 8, outerColor);
+    roundRect(outerRect, 8, outerColor);
     roundRect(deviceRect, 6, boxColor);
     drawText(_output.length ? _output : @"Saída padrão do sistema", NSInsetRect(deviceRect, 14, 0), 13, NSFontWeightRegular, 0xE4E4E4, NSTextAlignmentLeft);
 
-    // response curve
-    roundRect(curveRect, 6, panelColor);
+    // visualizer: 4 pt bars of the response, up for a boost and down for a cut; a dashed line when flat
+    roundRect(curveRect, 8, panelColor);
     const double range = self.range;
-    const CGFloat curveMid = NSMidY(curveRect), curveHalf = NSHeight(curveRect) / 2 - 14;
-    dashedLine(NSMakePoint(NSMinX(curveRect) + 20, curveMid), NSMakePoint(NSMaxX(curveRect) - 20, curveMid), 0x3A3A3A);
-    const int points = 160;
-    const auto gains = opus::responseCurve(*_preset, 48000, points);
-    NSBezierPath* curve = [NSBezierPath bezierPath];
-    for (int p = 0; p < points; ++p) {
-        const NSPoint point = NSMakePoint(NSMinX(curveRect) + 20 + p * (NSWidth(curveRect) - 40) / (points - 1),
-            curveMid - std::clamp(gains[p] / range, -1.0, 1.0) * curveHalf);
-        p ? [curve lineToPoint:point] : [curve moveToPoint:point];
+    const CGFloat curveMid = NSMidY(curveRect), curveHalf = NSHeight(curveRect) / 2 - 12;
+    const int bars = 96;
+    const auto gains = opus::responseCurve(*_preset, 48000, bars);
+    NSColor* strong = gray(accent);
+    NSColor* light = [strong blendedColorWithFraction:0.45 ofColor:NSColor.whiteColor];
+    NSGradient* up = [[NSGradient alloc] initWithStartingColor:strong endingColor:light];
+    NSGradient* down = [[NSGradient alloc] initWithStartingColor:light endingColor:strong];
+    const CGFloat barStep = (NSWidth(curveRect) - 40) / (bars - 1);
+    for (int bar = 0; bar < bars; ++bar) {
+        const CGFloat x = NSMinX(curveRect) + 20 + bar * barStep - 2;
+        const CGFloat height = std::max<CGFloat>(1.5, std::clamp(std::abs(gains[bar]) / range, 0.0, 1.0) * curveHalf);
+        const NSRect rect = gains[bar] >= 0 ? NSMakeRect(x, curveMid - height, 4, height) : NSMakeRect(x, curveMid, 4, height);
+        [NSGraphicsContext.currentContext saveGraphicsState];
+        NSRectClip(rect);
+        if (gains[bar] >= 0)
+            [up drawFromPoint:NSMakePoint(0, curveMid - curveHalf) toPoint:NSMakePoint(0, curveMid + 1) options:0];
+        else
+            [down drawFromPoint:NSMakePoint(0, curveMid - 1) toPoint:NSMakePoint(0, curveMid + curveHalf) options:0];
+        [NSGraphicsContext.currentContext restoreGraphicsState];
     }
-    fillUnder(curve, curveMid, curveMid - curveHalf, accent);
-    [gray(accent) setStroke];
-    curve.lineWidth = 2;
-    [curve stroke];
-    NSString* top = [NSString stringWithFormat:@"+%g dB", range];
-    NSString* bottom = [NSString stringWithFormat:@"−%g dB", range];
-    drawText(top, NSMakeRect(NSMaxX(curveRect) - 90, NSMinY(curveRect) + 4, 82, 16), 10, NSFontWeightRegular, 0x6A6A6A, NSTextAlignmentRight);
-    drawText(bottom, NSMakeRect(NSMaxX(curveRect) - 90, NSMaxY(curveRect) - 20, 82, 16), 10, NSFontWeightRegular, 0x6A6A6A, NSTextAlignmentRight);
 
     // band editor: dashed slider tracks, a thin line through the thumbs with a fading fill, labels and knobs
     roundRect(bandsRect, 8, panelColor);
@@ -763,10 +806,16 @@ void sliderTrack(CGFloat x, CGFloat top, CGFloat bottom, unsigned accent)
 
 - (void)buildWindow
 {
+    NSNumber* accent = [NSUserDefaults.standardUserDefaults objectForKey:savedAccent];
+    accentColor = accent ? accent.unsignedIntValue & 0xFFFFFF : defaultAccent;
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, windowWidth, windowHeight)
-        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable
+        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskFullSizeContentView
         backing:NSBackingStoreBuffered defer:NO];
     _window.title = @"System Sound";
+    _window.titleVisibility = NSWindowTitleHidden;      // the view draws its own title bar
+    _window.titlebarAppearsTransparent = YES;
+    for (NSWindowButton button : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton})
+        [_window standardWindowButton:button].hidden = YES;
     _window.releasedWhenClosed = NO;
     _window.delegate = self;
     _window.backgroundColor = gray(windowColor);
@@ -828,9 +877,45 @@ void sliderTrack(CGFloat x, CGFloat top, CGFloat bottom, unsigned accent)
     NSMenuItem* startup = [menu addItemWithTitle:@"Iniciar com o Mac" action:@selector(toggleStartup:) keyEquivalent:@""];
     startup.target = self;
     startup.state = self.startsWithMac ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItemWithTitle:@"Cor de destaque…" action:@selector(pickAccent:) keyEquivalent:@""].target = self;
+    [menu addItemWithTitle:@"Cor de destaque padrão" action:@selector(resetAccent:) keyEquivalent:@""].target = self;
+    [menu addItem:NSMenuItem.separatorItem];
     [menu addItemWithTitle:@"Verificar atualizações…" action:@selector(checkForUpdates:) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"Sobre o System Sound" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
     [menu popUpMenuPositioningItem:nil atLocation:point inView:_view];
+}
+
+- (void)pickAccent:(id)sender
+{
+    (void)sender;
+    NSColorPanel* panel = NSColorPanel.sharedColorPanel;
+    panel.showsAlpha = NO;
+    panel.color = gray(accentColor);
+    panel.target = self;
+    panel.action = @selector(accentChanged:);
+    [panel orderFront:nil];
+}
+
+- (void)accentChanged:(NSColorPanel*)panel
+{
+    NSColor* color = [panel.color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    if (!color)
+        return;
+    const auto channel = [](CGFloat value) { return static_cast<unsigned>(std::lround(std::clamp(value, 0.0, 1.0) * 255)); };
+    [self setAccent:channel(color.redComponent) << 16 | channel(color.greenComponent) << 8 | channel(color.blueComponent)];
+}
+
+- (void)resetAccent:(id)sender
+{
+    (void)sender;
+    [self setAccent:defaultAccent];
+}
+
+- (void)setAccent:(unsigned)color
+{
+    accentColor = color;
+    [NSUserDefaults.standardUserDefaults setObject:@(color) forKey:savedAccent];
+    _view.needsDisplay = YES;
 }
 
 #pragma mark - Status and audio

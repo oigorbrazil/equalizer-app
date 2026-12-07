@@ -10513,7 +10513,7 @@ Func Equalizer()
 	$ButtonsX = $dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)+10
 	If $WindowWidth+_WinAPI_GetSystemMetrics(32) <= WorkAreaWidthAtPoint($WindowPosition[0],$WindowPosition[1]) Then	; does window fit on screen?
 		$OpusInputCount = 0
-		$GUI = GUICreate("",$WindowWidth,$WindowHeight,$WindowPosition[0],$WindowPosition[1],BitOR($WS_MINIMIZEBOX,$WS_CAPTION,$WS_POPUP,$WS_SYSMENU))
+		$GUI = GUICreate("",$WindowWidth,$WindowHeight,$WindowPosition[0],$WindowPosition[1],$Compact ? BitOR($WS_MINIMIZEBOX,$WS_POPUP,$WS_SYSMENU) : BitOR($WS_MINIMIZEBOX,$WS_CAPTION,$WS_POPUP,$WS_SYSMENU))	; the simple mode draws its own title bar
 		$Scrollbar = False
 		WriteToLog("Main " & ($Minimized ? "minimized " : "") & "window created " & ($ConfigurationsMaximized ? " with configurations list maximized" : ""))
 	Else
@@ -11646,8 +11646,8 @@ Func Equalizer()
 	If $Compact Then
 		Local $OpusFxKeep[2] = [$OpusPresetPicker,$Devices]
 		OpusFxBuild($GUI,$OpusFxKeep)
-		OpusFxStyleCombo($OpusPresetPicker,40,469)
-		OpusFxStyleCombo($Devices,529,471)
+		OpusFxStyleCombo($OpusPresetPicker,40,470)
+		OpusFxStyleCombo($Devices,530,470)
 	EndIf
 	WriteToLog("Main window built")
 
@@ -12463,15 +12463,27 @@ Func Equalizer()
 					$Write = True
 				Case 2
 					Local $FxHasPreset = _GUICtrlComboBox_GetCurSel($OpusPresetPicker) > 0
-					Local $FxMenu[9][2] = [[$Save,$Text[220]],[$FxHasPreset ? $Rename : 0,$Text[240]],[$FxHasPreset ? $Delete : 0,$Text[260]], _
+					Local $FxMenu[10][2] = [[$Save,$Text[220]],[$FxHasPreset ? $Rename : 0,$Text[240]],[$FxHasPreset ? $Delete : 0,$Text[260]], _
 						[$ImportButton,OpusText("Importar...","Import...")],[$ExportPeace,OpusText("Exportar .peace...","Export .peace...")], _
 						[$AddConfigurationsButton,OpusText("Presets de f" & ChrW(225) & "brica","Factory presets")], _
-						[$ExpertMode,OpusText("Modo avan" & ChrW(231) & "ado","Advanced mode")],[$Settings,$Text[800] & "..."],[$About,$Text[750]]]
+						[$ExpertMode,OpusText("Modo avan" & ChrW(231) & "ado","Advanced mode")],[$OpusFxColorItem,OpusText("Cor de destaque...","Accent color...")], _
+						[$Settings,$Text[800] & "..."],[$About,$Text[750]]]
 					$aMsg[0] = OpusPopup($OpusFxMenuAnchor,$FxMenu)
 					OpusFxGuardNow()
-					$aMsg[1] = $GUI
+					$aMsg[1] = $aMsg[0] ? $GUI : 0				; a dismissed menu is no event (ID 0 matches controls missing here)
+					If $aMsg[0] = $OpusFxColorItem Then
+						OpusFxPickAccent($GUI)
+						OpusFxGuardNow()
+						$aMsg[0] = 0								; no event: a control of this window that does not exist here also has ID 0
+						$aMsg[1] = 0
+					EndIf
 				Case 3
 					$aMsg[0] = $OnSwitch
+					$aMsg[1] = $GUI
+				Case 4
+					GUISetState(@SW_MINIMIZE,$GUI)
+				Case 5
+					$aMsg[0] = $GUI_EVENT_CLOSE
 					$aMsg[1] = $GUI
 			EndSwitch
 		EndIf
