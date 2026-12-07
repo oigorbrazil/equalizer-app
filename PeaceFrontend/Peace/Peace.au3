@@ -1,9 +1,9 @@
-; Equalizer Opus changes, 2026-12-01. Based on Peace 1.7.0.12 by P.E. Verbeek (GPLv2).
+﻿; Equalizer Opus changes, 2026-12-01. Based on Peace 1.7.0.12 by P.E. Verbeek (GPLv2).
 #NoTrayIcon
 #pragma compile(ProductName, System Sound)
 #pragma compile(FileDescription, System Sound - system equalizer)
-#pragma compile(FileVersion, 1.7.0.12)
-#pragma compile(ProductVersion, 1.7.0.12)
+#pragma compile(FileVersion, 1.8.0.0)
+#pragma compile(ProductVersion, 1.8.0.0)
 #pragma compile(LegalCopyright, P.E. Verbeek)
 #Region ;**** Directives created by AutoIt3Wrapper_GUI ****
 #AutoIt3Wrapper_Icon=Images\icon.ico
@@ -13,9 +13,9 @@
 #AutoIt3Wrapper_UseX64=y
 #AutoIt3Wrapper_Res_Comment=Peter's Equalizer APO Configuration Extension (Peace), interface for Equalizer APO.
 #AutoIt3Wrapper_Res_Description=System Sound - system equalizer
-#AutoIt3Wrapper_Res_Fileversion=1.7.0.12
+#AutoIt3Wrapper_Res_Fileversion=1.8.0.0
 #AutoIt3Wrapper_Res_ProductName=System Sound
-#AutoIt3Wrapper_Res_ProductVersion=1.7.0.12
+#AutoIt3Wrapper_Res_ProductVersion=1.8.0.0
 #AutoIt3Wrapper_Res_LegalCopyright=P.E. Verbeek
 #AutoIt3Wrapper_Res_Language=1033
 #AutoIt3Wrapper_Res_File_Add=Help\Peace.chm
@@ -380,7 +380,9 @@ Const $OpusPreview = OpusPreviewMode()
 Const $OpusMessageWindow = $OpusPreview ? "Equalizer Opus preview window messages" : "Equalizer Opus window messages"
 Const $TitleAndVersion = $ShortTitle & " " & FileGetVersion(@ScriptFullPath)
 Const $ProgramTitle = $TitleAndVersion & ($OpusPreview ? " - Pr" & ChrW(233) & "via local" : "")
-Const $ProgramWebsite = "https://sourceforge.net/projects/peace-equalizer-apo-extension",$ConfigExample = "configexampleatinstallation.txt"
+Const $ProgramWebsite = "https://github.com/oigorbrazil/system-sound",$ConfigExample = "configexampleatinstallation.txt"
+Global Const $OpusReleasesApi = "https://api.github.com/repos/oigorbrazil/system-sound/releases/latest",$OpusReleasesPage = $ProgramWebsite & "/releases"
+Global $OpusUpdateSetupUrl = "",$OpusUpdatePageUrl = $OpusReleasesPage
 Const $WindowsVersion = WindowsVersionWorld(),$Pi = 3.14159265358979323846,$2Pi = 6.28318530717958647692,$SilenceSoundFile = "silence.wav",$ButtonHoverTime = 150
 Const $EqualizerAPO = "EqualizerOpus",$EngineDll = "EqualizerOpusAPO.dll",$EngineDeviceTool = "OpusDevice.exe",$CommandsFile = "opus.txt",$CommandsTempFile = @ScriptDir & "\" & "peace.tmp",$IncludeLine = "Include:",$ProgramMapText = "Program Files\EqualizerOpus\config",$FileExtension = "peace",$SetFileExtension = "peaceset",$ConfigurationEditorProgram = "Editor.exe",$GraphCurvePNG = "pglpng"
 Const $LastConfiguration = "Last Configuration",$IniFileName = "peace.ini",$IniFile = @ScriptDir & "\" & $IniFileName,$ThemeFolder = "Theme",$ThemeIniFileName = "theme.ini", $ThemeIniFile = @ScriptDir & "\" & $ThemeFolder & "\" & $ThemeIniFileName,$GraphThemeIniFileName = "graphtheme.ini", $GraphThemeIniFile = @ScriptDir & "\" & $ThemeFolder & "\" & $GraphThemeIniFileName
@@ -1007,10 +1009,10 @@ Func CheckWindowsUpdated()					; check if Windows has been updated
 	WriteWindowsVersion()
 EndFunc
 
-Func UpdateAvailable()							; check if an update is available
+Func UpdateAvailable()							; check GitHub Releases for a newer System Sound
 	If $CheckNewerVersion And StringLen($DownloadReadMeFile) = 0 Then
-		$DownloadReadMeFile = @TempDir & "\" & $ShortTitle & " readme.txt"
-		$DownloadReadMe = InetGet($ProgramWebsite & "/files/Readme.txt/download",$DownloadReadMeFile,$INET_FORCERELOAD+$INET_FORCEBYPASS+$INET_IGNORESSL,$INET_DOWNLOADBACKGROUND)
+		$DownloadReadMeFile = @TempDir & "\SystemSound-release.json"
+		$DownloadReadMe = InetGet($OpusReleasesApi,$DownloadReadMeFile,$INET_FORCERELOAD+$INET_FORCEBYPASS,$INET_DOWNLOADBACKGROUND)
 		AdlibRegister("ReadMeDownloaded",1000)
 	EndIf
 EndFunc
@@ -1027,30 +1029,59 @@ Func ReadMeDownloaded()
 		ReadMeDownloadCancel()
 		Return
 	EndIf
-	If InetGetInfo($DownloadReadMe,$INET_DOWNLOADCOMPLETE) Then
-		AdlibUnRegister("ReadMeDownloaded")
-		Local $DownloadSize = FileGetSizeTimed($DownloadReadMeFile),$NewVersion = False
-		If $DownloadSize > 0 And InetGetInfo($DownloadReadMe,$INET_DOWNLOADREAD) = $DownloadSize Then
-			Local $Lines = FileReadToArray($DownloadReadMeFile),$Version,$ReleaseNotes = ""
-			If Not @error Then
-				For $Line In $Lines
-					If $NewVersion Then
-						If StringLeft($Line,StringLen("version")) = "version" Then ExitLoop
-						$ReleaseNotes &= $Line & @CRLF
-					EndIf
-					$Line = StringLower(StringStripWS($Line,$STR_STRIPALL))
-					If StringLeft($Line,StringLen("version")) = "version" Then
-						$Version = StringStripWS(StringReplace($Line,"version",""),$STR_STRIPALL)
-						If VersionHigher($Version,FileGetVersion(@ScriptFullPath)) = 1 Then	$NewVersion = True	; new version available
-					EndIf
-				Next
+	If Not InetGetInfo($DownloadReadMe,$INET_DOWNLOADCOMPLETE) Then Return
+	AdlibUnRegister("ReadMeDownloaded")
+	InetClose($DownloadReadMe)
+	Local $Release = OpusParseRelease($DownloadReadMeFile)
+	FileDelete($DownloadReadMeFile)
+	$DownloadReadMeFile = ""
+	If Not IsArray($Release) Then Return
+	If VersionHigher($Release[0],FileGetVersion(@ScriptFullPath)) <> 1 Then Return
+	$OpusUpdateSetupUrl = $Release[2]
+	$OpusUpdatePageUrl = $Release[3]
+	DownloadNewVersion($Release[0],$Release[1])
+EndFunc
+
+Func OpusParseRelease($File)				; [version, notes, installer url, release page] from a GitHub "latest release" response
+	Local $Handle = FileOpen($File,$FO_READ+$FO_UTF8_NOBOM)
+	If $Handle = -1 Then Return SetError(1,0,0)
+	Local $Json = FileRead($Handle)
+	FileClose($Handle)
+	Local $Tag = StringRegExp($Json,'"tag_name"\s*:\s*"v?([0-9]+(?:\.[0-9]+)*)"',$STR_REGEXPARRAYMATCH)
+	If @error Then Return SetError(2,0,0)
+	Local $Setup = StringRegExp($Json,'"browser_download_url"\s*:\s*"([^"]*SystemSound-Setup[^"]*\.exe)"',$STR_REGEXPARRAYMATCH)
+	If @error Then Return SetError(3,0,0)
+	Local $Page = StringRegExp($Json,'"html_url"\s*:\s*"([^"]*/releases/tag/[^"]*)"',$STR_REGEXPARRAYMATCH)
+	Local $Body = StringRegExp($Json,'"body"\s*:\s*"((?:[^"\\]|\\.)*)"',$STR_REGEXPARRAYMATCH)
+	Local $Release[4] = [$Tag[0],"",$Setup[0],$OpusReleasesPage]
+	If IsArray($Body) Then $Release[1] = OpusJsonUnescape($Body[0])
+	If IsArray($Page) Then $Release[3] = $Page[0]
+	Return $Release
+EndFunc
+
+Func OpusJsonUnescape($Value)				; decode the escapes of a JSON string
+	Local $Result = "",$Position = 1,$Length = StringLen($Value),$Char
+	While $Position <= $Length
+		$Char = StringMid($Value,$Position,1)
+		If $Char == "\" And $Position < $Length Then
+			$Position += 1
+			$Char = StringMid($Value,$Position,1)
+			If $Char == "n" Then
+				$Result &= @CRLF
+			ElseIf $Char == "t" Then
+				$Result &= @TAB
+			ElseIf $Char == "u" Then
+				$Result &= ChrW(Dec(StringMid($Value,$Position+1,4)))
+				$Position += 4
+			ElseIf $Char <> "r" Then		; \r is dropped: \n already ends the line
+				$Result &= $Char
 			EndIf
+		Else
+			$Result &= $Char
 		EndIf
-		InetClose($DownloadReadMe)
-		If $NewVersion Then DownloadNewVersion($Version,$ReleaseNotes)
-		FileDelete($DownloadReadMeFile)
-		$DownloadReadMeFile = ""
-	EndIf
+		$Position += 1
+	WEnd
+	Return $Result
 EndFunc
 
 Func VersionHigher($sVersion1,$sVersion2,$bSign = False)
@@ -1172,6 +1203,8 @@ Func DownloadNewVersion($Version,$ReleaseNotes)
 					GUICtrlSetData($DownloadLabel,Text(1063,$ShortTitle))
 					GUICtrlSetData($Downloadbar,100)
 					ShellExecute($DownloadSetup)
+					$ForceExitProgram = True	; close so the installer can replace SystemSound.exe
+					$ForceClose = True
 					ExitLoop
 				Else
 					GUICtrlSetData($DownloadLabel,$Text[1060])
@@ -1188,7 +1221,7 @@ Func DownloadNewVersion($Version,$ReleaseNotes)
 		EndIf
 		Switch ($aMsg[0])
 			Case $WebsiteButton
-				ShellExecute($ProgramWebsite)
+				ShellExecute($OpusUpdatePageUrl)
 			Case $NoCheckVersionLabel
 				If GUICtrlRead($NoCheckVersion) = $GUI_CHECKED Then
 					GUICtrlSetState($NoCheckVersion,$GUI_UNCHECKED)
@@ -1209,13 +1242,13 @@ Func DownloadNewVersion($Version,$ReleaseNotes)
 				WinSetState($ReleaseNotesShow,"",@SW_HIDE)
 				GUICtrlSetState($DownloadButton,$GUI_DISABLE)
 				$Downloading = True
-				$DownloadSetup = @TempDir & "\PeaceSetup.exe"
-				$DownloadVersion = InetGet($ProgramWebsite & "/files/PeaceSetup.exe/download",$DownloadSetup,$INET_FORCERELOAD+$INET_FORCEBYPASS+$INET_IGNORESSL,$INET_DOWNLOADBACKGROUND)
+				$DownloadSetup = @TempDir & "\SystemSound-Setup-x64.exe"
+				$DownloadVersion = InetGet($OpusUpdateSetupUrl,$DownloadSetup,$INET_FORCERELOAD+$INET_FORCEBYPASS,$INET_DOWNLOADBACKGROUND)
 				GUICtrlSetState($DownloadLabel,$GUI_SHOW)
 				GUICtrlSetData($DownloadLabel,Text(1061,$ShortTitle))
 				GUICtrlSetState($Downloadbar,$GUI_SHOW)
 			Case $ReadMeButton
-				ShellExecute($DownloadReadMeFile)
+				ShellExecute($OpusUpdatePageUrl)
 			Case $GUI_EVENT_CLOSE,$CloseButton
 				ExitLoop
 		EndSwitch
@@ -2833,7 +2866,11 @@ Func WriteProgramMode()										; write program mode
 EndFunc
 
 Func ReadCheckNewerVersion()								; read check newer version
-	$CheckNewerVersion = Number(IniRead($IniFile,"General","Check Newer Version","0")) = 1
+	If IniRead($IniFile,"General","Update Source","") <> "GitHub" Then	; the old Peace check pointed elsewhere and was off by default
+		IniWrite($IniFile,"General","Check Newer Version","1")
+		IniWrite($IniFile,"General","Update Source","GitHub")
+	EndIf
+	$CheckNewerVersion = Number(IniRead($IniFile,"General","Check Newer Version","1")) = 1
 	$CheckNewerWhen = Number(IniRead($IniFile,"General","Check Newer Version When","0"))
 EndFunc
 

@@ -18,6 +18,8 @@ NSString* const savedName = @"LastPresetName";
 NSString* const savedRunning = @"EqualizerEnabled";
 NSString* const startupInitialized = @"StartupInitialized";
 NSString* const profilesSeeded = @"ProfilesSeeded";
+NSString* const lastUpdateCheck = @"LastUpdateCheck";
+NSString* const releasesApi = @"https://api.github.com/repos/oigorbrazil/system-sound/releases/latest";
 
 const CGFloat windowWidth = 750;
 const CGFloat windowHeight = 540;
@@ -31,6 +33,21 @@ NSColor* gray(unsigned hex)
 {
     return [NSColor colorWithSRGBRed:((hex >> 16) & 0xff) / 255.0 green:((hex >> 8) & 0xff) / 255.0
         blue:(hex & 0xff) / 255.0 alpha:1];
+}
+
+// Compares dotted version numbers: 1.8 equals 1.8.0.0 and is older than 1.10.
+NSInteger compareVersions(NSString* a, NSString* b)
+{
+    NSArray<NSString*>* left = [a componentsSeparatedByString:@"."];
+    NSArray<NSString*>* right = [b componentsSeparatedByString:@"."];
+    const NSUInteger count = std::max(left.count, right.count);
+    for (NSUInteger i = 0; i < count; ++i) {
+        const NSInteger x = i < left.count ? left[i].integerValue : 0;
+        const NSInteger y = i < right.count ? right[i].integerValue : 0;
+        if (x != y)
+            return x < y ? -1 : 1;
+    }
+    return 0;
 }
 
 NSFont* uiFont(CGFloat size)
@@ -412,6 +429,96 @@ bool usesGain(int filter)
     sender.state = self.startsWithMac ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
+#pragma mark - Updates
+
+// Asks GitHub Releases for the newest version. At launch this runs at most once
+// a day and stays quiet unless an update exists; from the menu it always answers.
+- (void)checkForUpdates:(id)sender
+{
+    const BOOL manual = sender != nil;
+    auto* preferences = NSUserDefaults.standardUserDefaults;
+    if (!manual) {
+        NSDate* last = [preferences objectForKey:lastUpdateCheck];
+        if ([last isKindOfClass:NSDate.class] && -last.timeIntervalSinceNow < 24 * 60 * 60)
+            return;
+    }
+    [preferences setObject:NSDate.date forKey:lastUpdateCheck];
+    NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:releasesApi]];
+    [request setValue:@"application/vnd.github+json" forHTTPHeaderField:@"Accept"];
+    [request setValue:@"SystemSound" forHTTPHeaderField:@"User-Agent"];
+    NSURLSessionDataTask* task = [NSURLSession.sharedSession dataTaskWithRequest:request
+        completionHandler:^(NSData* data, NSURLResponse* response, NSError* error) {
+            NSDictionary* release = nil;
+            if (!error && data && [response isKindOfClass:NSHTTPURLResponse.class]
+                && ((NSHTTPURLResponse*)response).statusCode == 200) {
+                id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+                if ([json isKindOfClass:NSDictionary.class])
+                    release = json;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self handleRelease:release manual:manual];
+            });
+        }];
+    [task resume];
+}
+
+- (void)handleRelease:(NSDictionary*)release manual:(BOOL)manual
+{
+    NSString* current = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"0";
+    id tag = release[@"tag_name"];
+    if (![tag isKindOfClass:NSString.class] || ![tag length]) {
+        if (manual)
+            [self showUpdateMessage:@"Não foi possível verificar atualizações."
+                               info:@"Confira a conexão com a internet e tente de novo."];
+        return;
+    }
+    NSString* latest = [tag hasPrefix:@"v"] ? [tag substringFromIndex:1] : tag;
+    if (compareVersions(latest, current) <= 0) {
+        if (manual)
+            [self showUpdateMessage:@"O System Sound está atualizado."
+                               info:[NSString stringWithFormat:@"Você já tem a versão mais recente (%@).", current]];
+        return;
+    }
+
+    NSString* download = [release[@"html_url"] isKindOfClass:NSString.class] ? release[@"html_url"] : nil;
+    id assets = release[@"assets"];
+    if ([assets isKindOfClass:NSArray.class]) {
+        for (id asset in assets) {
+            if (![asset isKindOfClass:NSDictionary.class])
+                continue;
+            id name = asset[@"name"];
+            id url = asset[@"browser_download_url"];
+            if ([name isKindOfClass:NSString.class] && [url isKindOfClass:NSString.class]
+                && [[name pathExtension].lowercaseString isEqualToString:@"dmg"]) {
+                download = url;
+                break;
+            }
+        }
+    }
+
+    id body = release[@"body"];
+    NSString* notes = [body isKindOfClass:NSString.class] ? body : @"";
+    NSAlert* alert = [NSAlert new];
+    alert.messageText = [NSString stringWithFormat:@"System Sound %@ disponível", latest];
+    alert.informativeText = [NSString stringWithFormat:@"Você tem a versão %@.%@%@", current,
+        notes.length ? @"\n\n" : @"", notes];
+    [alert addButtonWithTitle:@"Baixar"];
+    [alert addButtonWithTitle:@"Depois"];
+    if ([alert runModal] == NSAlertFirstButtonReturn && download.length) {
+        NSURL* url = [NSURL URLWithString:download];
+        if (url)
+            [NSWorkspace.sharedWorkspace openURL:url];
+    }
+}
+
+- (void)showUpdateMessage:(NSString*)message info:(NSString*)info
+{
+    NSAlert* alert = [NSAlert new];
+    alert.messageText = message;
+    alert.informativeText = info;
+    [alert runModal];
+}
+
 #pragma mark - Life cycle
 
 - (void)applicationDidFinishLaunching:(NSNotification*)notification
@@ -443,6 +550,7 @@ bool usesGain(int filter)
     [NSApp activate];
     if ([preferences boolForKey:savedRunning])
         [self startAudio];
+    [self checkForUpdates:nil];
 }
 
 - (void)buildMenus
@@ -451,6 +559,7 @@ bool usesGain(int filter)
     NSMenuItem* app = [[NSMenuItem alloc] initWithTitle:@"System Sound" action:nullptr keyEquivalent:@""];
     NSMenu* appMenu = [[NSMenu alloc] initWithTitle:@"System Sound"];
     [appMenu addItemWithTitle:@"Sobre o System Sound" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    [appMenu addItemWithTitle:@"Verificar atualizações…" action:@selector(checkForUpdates:) keyEquivalent:@""].target = self;
     [appMenu addItem:NSMenuItem.separatorItem];
     [appMenu addItemWithTitle:@"Ocultar System Sound" action:@selector(hide:) keyEquivalent:@"h"];
     [appMenu addItemWithTitle:@"Encerrar System Sound" action:@selector(terminate:) keyEquivalent:@"q"];
