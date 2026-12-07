@@ -19,13 +19,13 @@ foreach ($file in $audioFiles) {
 
 $output = (New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
 $stage = (New-Item -ItemType Directory -Path (Join-Path $output ('.build-' + [guid]::NewGuid()))).FullName
-$definition = Join-Path $PSScriptRoot 'EqualizerApp.nsi'
+$definition = Join-Path $PSScriptRoot 'SystemSound.nsi'
 try {
     $frontend = & (Join-Path $repo 'PeaceFrontend/Build-Opus.ps1') -AutoItRoot $AutoItRoot -OutputDirectory $stage
     $version = $frontend.VersionInfo.FileVersion
     if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Versão inválida no executável: $version" }
     $engineSetup = Join-Path $stage 'EngineSetup.exe'
-    $setup = Join-Path $stage 'EqualizerApp-Setup-x64.exe'
+    $setup = Join-Path $stage 'SystemSound-Setup-x64.exe'
     $common = @('/INPUTCHARSET','UTF8','/V3','/WX',"/DPROJECT_ROOT=$repo","/DAPP_VERSION=$version")
 
     & $nsis @common /DENGINE_STAGE "/DENGINE_FILES=$engine" "/DSETUP_OUTPUT=$engineSetup" $definition | Out-Host
@@ -34,7 +34,7 @@ try {
     & $nsis @common "/DAPP_BINARY=$($frontend.FullName)" "/DENGINE_SETUP=$engineSetup" "/DSETUP_OUTPUT=$setup" $definition | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar o instalador ($LASTEXITCODE)." }
 
-    $artifact = Join-Path $output 'EqualizerApp-Setup-x64.exe'
+    $artifact = Join-Path $output 'SystemSound-Setup-x64.exe'
     Copy-Item -LiteralPath $setup -Destination $artifact -Force
     Get-Item -LiteralPath $artifact
 } finally {

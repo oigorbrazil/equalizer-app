@@ -9,8 +9,8 @@ SetCompressor /SOLID lzma
 !include "WinVer.nsh"
 !include "x64.nsh"
 
-!define APP_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\EqualizerApp"
-!define ENGINE_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\EqualizerAppEngine"
+!define APP_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\SystemSound"
+!define ENGINE_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\SystemSoundEngine"
 !define PROJECT_URL "https://github.com/oigorbrazil/equalizer-app"
 
 OutFile "${SETUP_OUTPUT}"
@@ -19,23 +19,23 @@ UninstallIcon "${PROJECT_ROOT}\PeaceFrontend\Peace\Images\icon.ico"
 VIProductVersion "${APP_VERSION}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "FileVersion" "${APP_VERSION}"
-VIAddVersionKey "ProductName" "Equalizer App"
-VIAddVersionKey "CompanyName" "Equalizer App"
-VIAddVersionKey "LegalCopyright" "Equalizer App contributors"
+VIAddVersionKey "ProductName" "System Sound"
+VIAddVersionKey "CompanyName" "System Sound"
+VIAddVersionKey "LegalCopyright" "System Sound contributors"
 
 !ifdef ENGINE_STAGE
-  Name "Motor de áudio do Equalizer App"
-  VIAddVersionKey "FileDescription" "Instala o motor de áudio do Equalizer App"
+  Name "Motor de áudio do System Sound"
+  VIAddVersionKey "FileDescription" "Instala o motor de áudio do System Sound"
   RequestExecutionLevel admin
   InstallDir "$PROGRAMFILES64\EqualizerOpus"
   SilentInstall silent
   !insertmacro MUI_UNPAGE_CONFIRM
   !insertmacro MUI_UNPAGE_INSTFILES
 !else
-  Name "Equalizer App"
-  VIAddVersionKey "FileDescription" "Instalador do Equalizer App"
+  Name "System Sound"
+  VIAddVersionKey "FileDescription" "Instalador do System Sound"
   RequestExecutionLevel user
-  InstallDir "$LOCALAPPDATA\Programs\Equalizer App"
+  InstallDir "$LOCALAPPDATA\Programs\System Sound"
   InstallDirRegKey HKCU "${APP_UNINSTALL}" "InstallLocation"
   !define MUI_ABORTWARNING
   !insertmacro MUI_PAGE_WELCOME
@@ -43,7 +43,7 @@ VIAddVersionKey "LegalCopyright" "Equalizer App contributors"
   !insertmacro MUI_PAGE_COMPONENTS
   !insertmacro MUI_PAGE_DIRECTORY
   !insertmacro MUI_PAGE_INSTFILES
-  !define MUI_FINISHPAGE_RUN "$INSTDIR\EqualizerApp.exe"
+  !define MUI_FINISHPAGE_RUN "$INSTDIR\SystemSound.exe"
   !insertmacro MUI_PAGE_FINISH
   !insertmacro MUI_UNPAGE_CONFIRM
   !insertmacro MUI_UNPAGE_INSTFILES
@@ -89,11 +89,11 @@ VIAddVersionKey "LegalCopyright" "Equalizer App contributors"
     ${EndIf}
 
     WriteUninstaller "$INSTDIR\UninstallEngine.exe"
-    WriteRegStr HKLM "${ENGINE_UNINSTALL}" "DisplayName" "Equalizer App - Motor de áudio"
+    WriteRegStr HKLM "${ENGINE_UNINSTALL}" "DisplayName" "System Sound - Motor de áudio"
     WriteRegStr HKLM "${ENGINE_UNINSTALL}" "UninstallString" '"$INSTDIR\UninstallEngine.exe"'
     WriteRegStr HKLM "${ENGINE_UNINSTALL}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKLM "${ENGINE_UNINSTALL}" "DisplayVersion" "${APP_VERSION}"
-    WriteRegStr HKLM "${ENGINE_UNINSTALL}" "Publisher" "Equalizer App"
+    WriteRegStr HKLM "${ENGINE_UNINSTALL}" "Publisher" "System Sound"
     WriteRegStr HKLM "${ENGINE_UNINSTALL}" "URLInfoAbout" "${PROJECT_URL}"
     WriteRegDWORD HKLM "${ENGINE_UNINSTALL}" "NoModify" 1
     WriteRegDWORD HKLM "${ENGINE_UNINSTALL}" "NoRepair" 1
@@ -145,15 +145,15 @@ VIAddVersionKey "LegalCopyright" "Equalizer App contributors"
     File "${PROJECT_ROOT}\Setup\Run-EqualizerEngineSetup.ps1"
 
     StrCpy $1 ""
-    MessageBox MB_YESNO|MB_ICONQUESTION "Ativar o Equalizer App na saída de áudio padrão do Windows?" /SD IDNO IDNO installEngine
+    MessageBox MB_YESNO|MB_ICONQUESTION "Ativar o System Sound na saída de áudio padrão do Windows?" /SD IDNO IDNO installEngine
     StrCpy $1 "-DefaultDevice"
     installEngine:
     nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\Run-EqualizerEngineSetup.ps1" -Setup "$PLUGINSDIR\EngineSetup.exe" $1'
     Pop $0
     ${If} $0 == 3
-      MessageBox MB_OK|MB_ICONEXCLAMATION "O motor foi instalado. A saída padrão já usa o Equalizer APO original. Use outra saída ou remova o APO original desse dispositivo para ativar o Equalizer App." /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "O motor foi instalado. A saída padrão já usa o Equalizer APO original. Use outra saída ou remova o APO original desse dispositivo para ativar o System Sound." /SD IDOK
     ${ElseIf} $0 == 2
-      MessageBox MB_OK|MB_ICONEXCLAMATION "O motor foi instalado. Abra Configurações no Equalizer App para escolher o dispositivo de áudio." /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "O motor foi instalado. Abra Configurações no System Sound para escolher o dispositivo de áudio." /SD IDOK
     ${ElseIf} $0 != 0
       MessageBox MB_OK|MB_ICONSTOP "A instalação do motor de áudio foi interrompida (código $0)." /SD IDOK
       SetErrorLevel 1
@@ -161,31 +161,31 @@ VIAddVersionKey "LegalCopyright" "Equalizer App contributors"
     ${EndIf}
   SectionEnd
 
-  Section "Aplicativo Equalizer App" App
+  Section "Aplicativo System Sound" App
     SectionIn RO
     SetShellVarContext current
     SetOutPath "$INSTDIR"
     ClearErrors
-    File /oname=EqualizerApp.exe "${APP_BINARY}"
+    File /oname=SystemSound.exe "${APP_BINARY}"
     IfErrors appError
     File "${PROJECT_ROOT}\License.txt"
     IfErrors appError
     WriteUninstaller "$INSTDIR\Uninstall.exe"
     IfErrors appError
-    CreateShortcut "$SMPROGRAMS\Equalizer App.lnk" "$INSTDIR\EqualizerApp.exe"
-    WriteRegStr HKCU "${APP_UNINSTALL}" "DisplayName" "Equalizer App"
+    CreateShortcut "$SMPROGRAMS\System Sound.lnk" "$INSTDIR\SystemSound.exe"
+    WriteRegStr HKCU "${APP_UNINSTALL}" "DisplayName" "System Sound"
     WriteRegStr HKCU "${APP_UNINSTALL}" "DisplayVersion" "${APP_VERSION}"
-    WriteRegStr HKCU "${APP_UNINSTALL}" "DisplayIcon" "$INSTDIR\EqualizerApp.exe"
+    WriteRegStr HKCU "${APP_UNINSTALL}" "DisplayIcon" "$INSTDIR\SystemSound.exe"
     WriteRegStr HKCU "${APP_UNINSTALL}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${APP_UNINSTALL}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
     WriteRegStr HKCU "${APP_UNINSTALL}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
-    WriteRegStr HKCU "${APP_UNINSTALL}" "Publisher" "Equalizer App"
+    WriteRegStr HKCU "${APP_UNINSTALL}" "Publisher" "System Sound"
     WriteRegStr HKCU "${APP_UNINSTALL}" "URLInfoAbout" "${PROJECT_URL}"
     WriteRegDWORD HKCU "${APP_UNINSTALL}" "NoModify" 1
     WriteRegDWORD HKCU "${APP_UNINSTALL}" "NoRepair" 1
     Goto appDone
     appError:
-    MessageBox MB_OK|MB_ICONSTOP "Não foi possível gravar o aplicativo. Feche o Equalizer App e tente novamente." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "Não foi possível gravar o aplicativo. Feche o System Sound e tente novamente." /SD IDOK
     SetErrorLevel 1
     Abort
     appDone:
@@ -203,22 +203,23 @@ VIAddVersionKey "LegalCopyright" "Equalizer App contributors"
 
   !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
     !insertmacro MUI_DESCRIPTION_TEXT ${Engine} "Instala o processamento de áudio no Windows. Requer autorização de administrador."
-    !insertmacro MUI_DESCRIPTION_TEXT ${App} "Instala a interface e cria um atalho no menu Iniciar."
+    !insertmacro MUI_DESCRIPTION_TEXT ${App} "Instala a interface, cria um atalho no menu Iniciar e inicia o System Sound com o Windows. Os perfis ficam em Documentos\System Sound."
   !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
   Section "Uninstall"
     SetShellVarContext current
     ClearErrors
-    Delete "$INSTDIR\EqualizerApp.exe"
+    Delete "$INSTDIR\SystemSound.exe"
     IfErrors appUninstallError
     Delete "$INSTDIR\License.txt"
-    Delete "$SMPROGRAMS\Equalizer App.lnk"
+    Delete "$SMPROGRAMS\System Sound.lnk"
+    Delete "$SMSTARTUP\System Sound.lnk"
     DeleteRegKey HKCU "${APP_UNINSTALL}"
     Delete "$INSTDIR\Uninstall.exe"
     RMDir "$INSTDIR"
     Goto appUninstallDone
     appUninstallError:
-    MessageBox MB_OK|MB_ICONSTOP "Feche o Equalizer App para concluir a desinstalação." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "Feche o System Sound para concluir a desinstalação." /SD IDOK
     SetErrorLevel 1
     Abort
     appUninstallDone:

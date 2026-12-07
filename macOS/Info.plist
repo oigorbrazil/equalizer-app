@@ -4,13 +4,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>org.equalizeropus.app</string>
+    <string>org.systemsound.app</string>
     <key>CFBundleName</key>
-    <string>Equalizer App</string>
+    <string>System Sound</string>
     <key>CFBundleDisplayName</key>
-    <string>Equalizer App</string>
+    <string>System Sound</string>
     <key>CFBundleExecutable</key>
-    <string>EqualizerApp</string>
+    <string>SystemSound</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -24,7 +24,9 @@
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.music</string>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>O Equalizer App capta o áudio do sistema para aplicar os filtros e reproduzir o som na saída selecionada.</string>
+    <string>O System Sound capta o áudio do sistema para aplicar os filtros e reproduzir o som na saída selecionada.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>O System Sound guarda os perfis de equalização na pasta Documentos/System Sound.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

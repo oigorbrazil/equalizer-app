@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ "$(uname -s)" != Darwin ]]; then
-    printf '%s\n' 'A compilação do Equalizer App para macOS requer um Mac com as ferramentas do Xcode.' >&2
+    printf '%s\n' 'A compilação do System Sound para macOS requer um Mac com as ferramentas do Xcode.' >&2
     exit 1
 fi
 
@@ -14,8 +14,8 @@ sdk="$(xcrun --sdk macosx --show-sdk-path)"
 stage="$(mktemp -d "$output/.opus.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 
-app="$stage/Equalizer App.app"
-binary="$app/Contents/MacOS/EqualizerApp"
+app="$stage/System Sound.app"
+binary="$app/Contents/MacOS/SystemSound"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 xcrun --sdk macosx clang++ -std=c++20 -O2 -fobjc-arc -Wall -Wextra \
@@ -23,6 +23,7 @@ xcrun --sdk macosx clang++ -std=c++20 -O2 -fobjc-arc -Wall -Wextra \
     "$here/EqualizerOpus.mm" "$here/SystemAudio.mm" "$here/EqualizerCore.cpp" \
     "$here/../filters/BiQuad.cpp" -framework AppKit -framework Foundation \
     -framework AudioToolbox -framework CoreAudio -framework UniformTypeIdentifiers \
+    -framework ServiceManagement \
     -o "$binary"
 
 cp "$here/Info.plist" "$app/Contents/Info.plist"
@@ -33,7 +34,7 @@ done
 
 plutil -lint "$app/Contents/Info.plist"
 xcrun lipo "$binary" -verify_arch arm64 x86_64
-dest="$output/Equalizer App.app"
+dest="$output/System Sound.app"
 ditto "$app" "$dest"
 sign_identity="${OPUS_SIGN_IDENTITY:--}"
 if [[ "$sign_identity" == - ]]; then

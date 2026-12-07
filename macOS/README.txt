@@ -1,4 +1,4 @@
-Equalizer App para macOS
+System Sound para macOS
 
 Requer macOS Sequoia 15 ou posterior. O build é universal para Apple Silicon
 e Intel. A interface usa AppKit e o áudio usa Core Audio. O processamento é
@@ -8,8 +8,8 @@ Para gerar o instalador em um Mac, abra o Terminal na raiz do repositório e exe
 
     bash macOS/package.sh
 
-O resultado fica em macOS/build/EqualizerApp-macOS-universal.dmg. Abra a
-imagem e arraste o Equalizer App para Aplicativos.
+O resultado fica em macOS/build/SystemSound-macOS-universal.dmg. Abra a
+imagem e arraste o System Sound para Aplicativos.
 
 Para compilar somente o aplicativo, execute
 
@@ -17,12 +17,12 @@ Para compilar somente o aplicativo, execute
 
 O script precisa de Xcode ou das ferramentas de linha de comando do Xcode
 com o SDK do macOS 15 ou posterior. O resultado fica em
-macOS/build/Equalizer App.app. O script usa assinatura ad hoc por padrão.
+macOS/build/System Sound.app. O script usa assinatura ad hoc por padrão.
 Para gerar uma versão de distribuição, defina OPUS_SIGN_IDENTITY com um
 certificado Developer ID Application e OPUS_NOTARY_PROFILE com o perfil
 do notarytool já configurado no Mac.
 
-Abra Equalizer App, toque uma música e clique em Ativar equalizador.
+Abra System Sound, toque uma música e clique em Ativar equalizador.
 Aceite a solicitação de captura de áudio do sistema. Para conceder a
 permissão mais tarde, abra Ajustes do Sistema, Privacidade e Segurança,
 Gravação de Tela e Áudio do Sistema. O Opus encaminha o áudio processado para
