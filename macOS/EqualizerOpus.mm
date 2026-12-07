@@ -128,13 +128,6 @@ NSString* shortFrequency(double frequency)
     return [decimalText(frequency / 1000, frequency < 10000 ? 2 : 1) stringByAppendingString:@"k"];
 }
 
-NSString* frequencyText(double frequency)
-{
-    if (frequency < 1000)
-        return [NSString stringWithFormat:@"%.0f Hz", frequency];
-    return [decimalText(frequency / 1000, frequency < 10000 ? 2 : 1) stringByAppendingString:@" kHz"];
-}
-
 void drawText(NSString* text, NSRect rect, CGFloat size, NSFontWeight weight, unsigned color, NSTextAlignment align)
 {
     NSMutableParagraphStyle* style = [NSMutableParagraphStyle new];
@@ -153,18 +146,6 @@ void roundRect(NSRect rect, CGFloat radius, unsigned color)
 {
     [gray(color) setFill];
     [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:radius yRadius:radius] fill];
-}
-
-void dashedLine(NSPoint from, NSPoint to, unsigned color)
-{
-    NSBezierPath* path = [NSBezierPath bezierPath];
-    [path moveToPoint:from];
-    [path lineToPoint:to];
-    const CGFloat dash[] = {4, 3};
-    [path setLineDash:dash count:2 phase:0];
-    path.lineWidth = 1;
-    [gray(color) setStroke];
-    [path stroke];
 }
 
 // Translucent gradient between a line and a base, strongest at `top`.
@@ -1221,26 +1202,6 @@ const CGFloat settingsWidth = 680, settingsHeight = 540, settingsPageX = 196;
     [menu addItemWithTitle:@"Configurações…" action:@selector(showSettings:) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"Sobre o System Sound" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
     [menu popUpMenuPositioningItem:nil atLocation:point inView:_view];
-}
-
-- (void)pickAccent:(id)sender
-{
-    (void)sender;
-    NSColorPanel* panel = NSColorPanel.sharedColorPanel;
-    panel.showsAlpha = NO;
-    panel.color = gray(accentColor);
-    panel.target = self;
-    panel.action = @selector(accentChanged:);
-    [panel orderFront:nil];
-}
-
-- (void)accentChanged:(NSColorPanel*)panel
-{
-    NSColor* color = [panel.color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-    if (!color)
-        return;
-    const auto channel = [](CGFloat value) { return static_cast<unsigned>(std::lround(std::clamp(value, 0.0, 1.0) * 255)); };
-    [self setAccent:channel(color.redComponent) << 16 | channel(color.greenComponent) << 8 | channel(color.blueComponent)];
 }
 
 - (void)resetAccent:(id)sender
