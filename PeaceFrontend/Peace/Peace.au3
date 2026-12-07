@@ -2857,8 +2857,8 @@ Func WriteShowDeviceInstalled()
 EndFunc
 
 Func ReadProgramMode()										; read program mode
-	$ProgramMode = Number(IniRead($IniFile,"General","Program Mode","1"))
-	$ShowProgramMode = Number(IniRead($IniFile,"General","Show Program Mode","0"))
+	$ProgramMode = 1										; only the simple mode: the engine has no use for the effects of the advanced one
+	$ShowProgramMode = 0
 EndFunc
 
 Func WriteProgramMode()										; write program mode
@@ -3601,9 +3601,6 @@ Func InitTray()												; initialize tray
 	SetTrayTitle()
 	$TraySettings = TrayCreateItem($Text[2017])
 	TrayItemSetOnEvent(-1,"GoToSettings")
-	TrayCreateItem("")
-	$TrayEffects = TrayCreateItem($Text[2018])
-	TrayItemSetOnEvent(-1,"ShowEffects")
 	TrayCreateItem("")
 	; tray menu item (un)mute
 	If $Muted Then
@@ -12458,18 +12455,28 @@ Func Equalizer()
 		EndIf
 		$aMsg = GUIGetMsg(1)
 		If $OpusFxActive Then
-			Switch OpusFxInput($GUI,$aMsg)
+			Local $FxInput = OpusFxInput($GUI,$aMsg),$FxTraySettings = False
+			If $GoToSettings = 1 Then						; settings chosen in the tray: the simple mode's own window
+				$GoToSettings = 0
+				If Not $ShowGUI Then ToggleGUI()
+				$FxInput = 2
+				$FxTraySettings = True
+			EndIf
+			Switch $FxInput
 				Case 1
 					$Write = True
 				Case 2
-					Local $FxHasPreset = _GUICtrlComboBox_GetCurSel($OpusPresetPicker) > 0
-					Local $FxMenu[9][2] = [[$Save,$Text[220]],[$FxHasPreset ? $Rename : 0,$Text[240]],[$FxHasPreset ? $Delete : 0,$Text[260]], _
-						[$ImportButton,OpusText("Importar...","Import...")],[$ExportPeace,OpusText("Exportar .peace...","Export .peace...")], _
-						[$AddConfigurationsButton,OpusText("Presets de f" & ChrW(225) & "brica","Factory presets")], _
-						[$ExpertMode,OpusText("Modo avan" & ChrW(231) & "ado","Advanced mode")], _
-						[$Settings,$Text[800] & "..."],[$About,$Text[750]]]
-					$aMsg[0] = OpusPopup($OpusFxMenuAnchor,$FxMenu)
-					OpusFxGuardNow()
+					If $FxTraySettings Then
+						$aMsg[0] = $Settings
+					Else
+						Local $FxHasPreset = _GUICtrlComboBox_GetCurSel($OpusPresetPicker) > 0
+						Local $FxMenu[8][2] = [[$Save,$Text[220]],[$FxHasPreset ? $Rename : 0,$Text[240]],[$FxHasPreset ? $Delete : 0,$Text[260]], _
+							[$ImportButton,OpusText("Importar...","Import...")],[$ExportPeace,OpusText("Exportar .peace...","Export .peace...")], _
+							[$AddConfigurationsButton,OpusText("Presets de f" & ChrW(225) & "brica","Factory presets")], _
+							[$Settings,$Text[800] & "..."],[$About,$Text[750]]]
+						$aMsg[0] = OpusPopup($OpusFxMenuAnchor,$FxMenu)
+						OpusFxGuardNow()
+					EndIf
 					$aMsg[1] = $aMsg[0] ? $GUI : 0				; a dismissed menu is no event (ID 0 matches controls missing here)
 					If $aMsg[0] = $Settings Then					; the simple mode has its own settings window
 						$aMsg[0] = OpusSettings($GUI,$AddConfigurationsButton)
@@ -13145,22 +13152,15 @@ Func Equalizer()
 				$aMsg[1] = $GUI		; close
 				$Exit = True
 				$MainLoop = 0
-			ElseIf $GoToSettings = 1 Then		; go to settings by tray
+			ElseIf $GoToSettings = 1 And Not $OpusFxActive Then		; go to settings by tray (the simple mode opens its own window at the top of the loop)
 				$GoToSettings = $ShowGUI ? 2 : 3
 				$Exit = True
 				$MainLoop = 2
 			ElseIf $WindowPositionsReset Then
 				$aMsg[0] = $Done
 				$Exit = True
-			ElseIf $ShowEffects Then			; show effects panel
-				If $GUIEffects = -1 Then CreateEffectsGUIs()
+			ElseIf $ShowEffects Then			; the effects panel is gone: the engine only applies preamp and filters
 				$ShowEffects = False
-				SetEffectsButtons()
-				GUISetState(@SW_SHOW,$GUIEffects)
-				WinActivate($GUIEffects)
-				SwitchKnobsDraw()
-				RotaryKnobsDraw()
-				If $EffectsLineColor = -1 Then $EffectsLineColor = GUIGetBkColor($GUIEffects)
 			ElseIf $UseEffectDelay > 0 Then		; effect delayed so processed after delay has passed
 			ElseIf Not $RestartGUI And $GUIEffects <> -1 And WinActive($GUISurround) And SurroundDelayChanged() Then
 				$Write = True
@@ -17766,14 +17766,6 @@ Func Equalizer()
 						Case $Settings										; go to settings window
 							$MainLoop = 2
 							ExitLoop
-						Case $SimpleMode
-							$ProgramMode = 1
-							WriteProgramMode()
-							ExitLoop
-						Case $ExpertMode
-							$ProgramMode = 0
-							WriteProgramMode()
-							ExitLoop
 						Case $ToTray
 							If Not $CommandsWindow Or $GUICommands = -1 Then			; to tray if no commands window
 								ToggleGUI()
@@ -21759,7 +21751,6 @@ Func Settings()													; program settings gui
 							If $TrayActive = 1 Then
 								TrayItemSetText($TrayExit,$Text[2100])
 								TrayItemSetText($TrayPreAmp,$Text[2030])
-								TrayItemSetText($TrayEffects,$Text[2018])
 								TrayItemSetText($TraySettings,$Text[2017])
 								TrayItemSetText($TrayAudioPanel,$Text[2036])
 								TrayItemSetText($TrayConfigurator,$Text[2038])
@@ -31749,13 +31740,12 @@ Func AddToFilterFile(ByRef $Configuration)
 			$ChannelEmpty = True
 		EndIf
 		; build filter lines
-		If $Equalizer[$Speaker][0][4] Then $Channel &= "GraphicEQ: "
 		For $dBSlider = 0 To $SlidersMaxNumber-1
 			$Frequency = Min($MaxSliderFrequency,$Equalizer[$Speaker][1][$dBSlider])		; limit to $MaxSliderFrequency 22500 Hz
 			$Gain = $Equalizer[$Speaker][2][$dBSlider]
 			If $Gain <> 0 Then WriteToLog("Slider " & String($dBSlider+1) & " gain " & $Gain & " dB")
-			If $Equalizer[$Speaker][0][4] And $Frequency <> 0 Then	; graphic EQ
-				$Channel &= $Frequency & " " & $Gain & "; "
+			If $Equalizer[$Speaker][0][4] And $Frequency <> 0 Then	; graphic EQ: the engine has no GraphicEQ, so each band becomes a peak filter as wide as the band spacing
+				If $Gain <> 0 And $Equalizer[$Speaker][5][$dBSlider] = 0 Then $Channel &= "Filter " & $dBSlider+1 & ": ON PK Fc " & $Frequency & " Hz Gain " & $Gain & " dB Q " & GraphicBandQuality($Speaker,$dBSlider) & @CRLF
 				$ChannelEmpty = False
 			Else
 				$Quality = $Equalizer[$Speaker][3][$dBSlider]
@@ -31813,7 +31803,6 @@ Func AddToFilterFile(ByRef $Configuration)
 				EndIf
 			EndIf
 		Next
-		If $Equalizer[$Speaker][0][4] Then $Channel = StringTrimRight($Channel,2) & @CRLF
 		If $Virtual Then $Configuration[3] &= $VirtualChannel				; virtual channel creation or actual channel from virtual
 		If Not $ChannelEmpty Then $Configuration[3] &= $Channel				; write filters
 	Next
@@ -32030,6 +32019,27 @@ Func SurroundEffect(ByRef $SurroundEffect)
 		$Configuration &= "Stage: post-mix" & @CRLF
 	EndIf
 	Return $Configuration
+EndFunc
+
+Func GraphicBandQuality($Speaker,$Band)			; quality of a peak filter that covers a graphic EQ band up to its neighbours
+	Local $Octaves = 0,$Sides = 0,$Neighbour,$Frequency = $Equalizer[$Speaker][1][$Band]
+	For $Neighbour = $Band-1 To 0 Step -1
+		If $Equalizer[$Speaker][1][$Neighbour] > 0 Then
+			$Octaves += Abs(Log($Frequency/$Equalizer[$Speaker][1][$Neighbour])/Log(2))
+			$Sides += 1
+			ExitLoop
+		EndIf
+	Next
+	For $Neighbour = $Band+1 To $SlidersMaxNumber-1
+		If $Equalizer[$Speaker][1][$Neighbour] > 0 Then
+			$Octaves += Abs(Log($Equalizer[$Speaker][1][$Neighbour]/$Frequency)/Log(2))
+			$Sides += 1
+			ExitLoop
+		EndIf
+	Next
+	If $Sides = 0 Or $Octaves <= 0 Then Return 1.41
+	$Octaves = Min(Max($Octaves/$Sides,0.05),3)
+	Return Round(Sqrt(2^$Octaves)/(2^$Octaves-1),2)
 EndFunc
 
 Func Effects(ByRef $Effects)				; write effects
