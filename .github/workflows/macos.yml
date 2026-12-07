@@ -3,9 +3,9 @@ name: Instalador macOS
 on:
   push:
     branches: [main]
-    paths: ["macOS/**", "filters/**", ".github/workflows/macos.yml"]
+    paths: ["macOS/**", "OpusEngine/**", ".github/workflows/macos.yml"]
   pull_request:
-    paths: ["macOS/**", "filters/**", ".github/workflows/macos.yml"]
+    paths: ["macOS/**", "OpusEngine/**", ".github/workflows/macos.yml"]
   release:
     types: [published]
   workflow_dispatch:
