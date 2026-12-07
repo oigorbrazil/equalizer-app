@@ -19,14 +19,25 @@ struct Band {
     bool enabled = true;
 };
 
+// Bass and treble are the shelf shortcuts of the Windows effects panel ("Bass Gain",
+// "Treble Gain" in a .peace file); balance is "Stereo Balance", -0.5 (left) to 0.5 (right).
 struct Preset {
     double preamp = 0;
     std::vector<Band> bands;
+    double bass = 0;
+    double bassFrequency = 100;
+    double treble = 0;
+    double trebleFrequency = 6000;
+    double balance = 0;
 };
 
 Preset flatPreset();
 Preset readPeacePreset(std::string_view text);
 std::string writePeacePreset(const Preset& preset);
+
+// Combined gain in dB of the bands and the shelves at `points` frequencies spaced
+// logarithmically from 20 Hz to 20 kHz (the preamp and the balance are left out).
+std::vector<double> responseCurve(const Preset& preset, double sampleRate, int points);
 
 struct Frame {
     float left = 0;
@@ -41,18 +52,21 @@ public:
     void reset();
 
 private:
+    static constexpr std::size_t slots = maxBands + 2;   // the bands, then the bass and treble shelves
     struct BandState {
         std::array<double, 5> coefficients{1, 0, 0, 0, 0};
         std::array<BiQuad, 2> filters;
         bool active = false;
     };
 
-    std::array<std::array<std::atomic<double>, 5>, maxBands> pending{};
+    std::array<std::array<std::atomic<double>, 5>, slots> pending{};
     std::atomic<double> pendingPreamp{1};
+    std::atomic<double> pendingBalance{0};
     std::atomic<unsigned> revision{0};
     unsigned appliedRevision = 0;
-    std::array<BandState, maxBands> bands;
+    std::array<BandState, slots> bands;
     double preamp = 1;
+    double balance = 0;
 };
 
 class AudioQueue {

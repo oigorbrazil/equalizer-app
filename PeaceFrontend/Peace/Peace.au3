@@ -645,6 +645,7 @@ Global $GraphResolution,$GraphResolutionAdjusting,$GraphMeasureResolution,$Graph
 Global $FrequenciesSetCombo,$GraphFrequencyMin,$GraphFrequencyMax,$GraphGainDelta,$GraphFrequencyDelta,$GraphQualityDelta,$GraphSettingsHelpButton,$GraphSettingsCloseButton
 Global $SliderTipFrequency,$SliderTipGain,$SliderTipQuality,$SliderBackgroundColor,$SliderBackgroundColorClear,$SliderForegroundColor,$SliderForegroundColorClear,$GraphSliderBackCreated = False,$GraphSliderBitmapBack,$GraphSliderBufferBack
 Global $ConfigurationEditorHideIntroduction,$ConfigurationEditorPID = 0,$ConfigurationEditorFiles = "",$ConfigurationEditorInstant = "",$ConfigurationEditorFilesDelete,$ConfigurationEditorCheck,$ConfigurationEditorCheckTimer,$ConfigurationEditorFileBefore = "",$ConfigurationEditorFileAfter = ""
+#include "OpusFx.au3"						; simple mode canvas, after the globals it reads
 
 ; main program loop
 SetWorkingDir()									; make working directory the script directory
@@ -10362,6 +10363,7 @@ Func Equalizer()
 	Local $Advanced = $ProgramMode = 0 And Not $Minimized
 	Local $OpusAdvanced = $Advanced And Not $ConfigurationsMaximized And Not $VisualImpaired
 	Local $OpusHeader = $Compact Or $OpusAdvanced
+	If $Compact Then $DrawSlider = False				; the simple mode draws its own canvas (OpusFx.au3)
 	Local $AdvancedPaneWidth = $OpusAdvanced ? 16 : 20+Max($RightPaneWidth,$DeviceListWidth)
 	Local $CompactFooterY,$PresetActions,$SimpleMode,$PresetIndex,$ExportPeace,$BandSets,$HelpMenu
 	Local $BandEditorY,$OpusFooterY,$ToolsMenu,$OpusSettingsMenu,$ChannelsMenu,$ChannelsToggle,$ChannelsOpen = False,$ChannelIndex
@@ -10501,6 +10503,10 @@ Func Equalizer()
 		$OpusFooterY = $BandEditorY+36
 		$WindowHeight = $OpusFooterY+65
 		ReDim $OpusBandLabels[$dBSlidersMax]
+	EndIf
+	If $Compact Then
+		$WindowWidth = $OpusFxWidth
+		$WindowHeight = $OpusFxHeight
 	EndIf
 	$IconX = $WindowWidth-54
 	$PreAmpSliderWidth = Min($dBSlidersX+$dBSlidersMax*($dBSliderWidth+$dBSliderStepX)-$PreAmpSliderX-30,600)
@@ -11637,12 +11643,19 @@ Func Equalizer()
 			$Settings,$HelpMenu,$ToTray,$LargeList,$Minimize,$VolumeMeter,$VolumeMutedLabel,$NotForceMuted,$ForceMuted]
 		OpusHideControls($SecondaryControls)
 	EndIf
+	If $Compact Then
+		Local $OpusFxKeep[2] = [$OpusPresetPicker,$Devices]
+		OpusFxBuild($GUI,$OpusFxKeep)
+		OpusFxStyleCombo($OpusPresetPicker,40,469)
+		OpusFxStyleCombo($Devices,529,471)
+	EndIf
 	WriteToLog("Main window built")
 
 	If Not $VisualImpaired And $Skin >= 1 And Not $SkinButtons Then GUIRegisterMsg($WM_DRAWITEM,"WM_DRAWITEM")
 	If $Skin = $OpusGlassSkin And Not $VisualImpaired And Not $SkinButtons Then GUIRegisterMsg($WM_NOTIFY,"OpusNotify")	; flat volume slider
 	$GUIBackColor = -1							; initialize to get color before filling sliders
 	FillControls($CurrentSpeaker)				; fill all controls with correct equalizer configuration
+	If $OpusFxActive Then OpusFxRedraw()
 	If $OpusAdvanced Then OpusSelectBand(0)
 	If Not $Minimized Then SetTips(False,True)			; set tips of controls
 	$ShowGUI = True
@@ -12444,6 +12457,24 @@ Func Equalizer()
 			EndIf
 		EndIf
 		$aMsg = GUIGetMsg(1)
+		If $OpusFxActive Then
+			Switch OpusFxInput($GUI,$aMsg)
+				Case 1
+					$Write = True
+				Case 2
+					Local $FxHasPreset = _GUICtrlComboBox_GetCurSel($OpusPresetPicker) > 0
+					Local $FxMenu[9][2] = [[$Save,$Text[220]],[$FxHasPreset ? $Rename : 0,$Text[240]],[$FxHasPreset ? $Delete : 0,$Text[260]], _
+						[$ImportButton,OpusText("Importar...","Import...")],[$ExportPeace,OpusText("Exportar .peace...","Export .peace...")], _
+						[$AddConfigurationsButton,OpusText("Presets de f" & ChrW(225) & "brica","Factory presets")], _
+						[$ExpertMode,OpusText("Modo avan" & ChrW(231) & "ado","Advanced mode")],[$Settings,$Text[800] & "..."],[$About,$Text[750]]]
+					$aMsg[0] = OpusPopup($OpusFxMenuAnchor,$FxMenu)
+					OpusFxGuardNow()
+					$aMsg[1] = $GUI
+				Case 3
+					$aMsg[0] = $OnSwitch
+					$aMsg[1] = $GUI
+			EndSwitch
+		EndIf
 		If $aMsg[1] = $GUI Then
 			Switch $aMsg[0]
 				Case $OpusPresetPicker
@@ -18123,6 +18154,7 @@ Func Equalizer()
 	EndIf
 	_GDIPlus_GraphicsDispose($Graphics)
 	If $GUIFilters = -1 Then _GDIPlus_GraphicsDispose($GraphicsFilterTypes)
+	OpusFxRelease()
 	$OpusPresetPicker = 0
 	$OpusChannelPicker = 0
 	$OpusBand = -1

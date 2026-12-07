@@ -71,26 +71,38 @@ std::array<double, 5> coefficients(const Band& band, double rate)
     return result;
 }
 
-// Highest gain (linear) of all bands combined, sampled across the audible range.
+// Every filter of a preset: the bands, then the bass and treble shelves.
+std::vector<std::array<double, 5>> presetFilters(const Preset& preset, double rate)
+{
+    std::vector<std::array<double, 5>> result;
+    for (const auto& band : preset.bands)
+        result.push_back(coefficients(band, rate));
+    result.push_back(coefficients({preset.bassFrequency, preset.bass, 0.707, 4}, rate));
+    result.push_back(coefficients({preset.trebleFrequency, preset.treble, 0.707, 5}, rate));
+    return result;
+}
+
+// Linear gain of a set of filters at one frequency; c = {b0, b1, b2, a1, a2}.
+double gainAt(const std::vector<std::array<double, 5>>& filters, double frequency, double rate)
+{
+    const auto z = std::polar(1.0, -2 * std::numbers::pi * frequency / rate);
+    double gain = 1;
+    for (const auto& c : filters)
+        if (c != identity)
+            gain *= std::abs((c[0] + c[1] * z + c[2] * z * z) / (1.0 + c[3] * z + c[4] * z * z));
+    return gain;
+}
+
+// Highest gain (linear) of all filters combined, sampled across the audible range.
 // Boosts in neighbouring bands add up, so this is measured rather than taken
 // from the largest slider.
-double peakGain(const std::array<std::array<double, 5>, maxBands>& targets, double rate)
+double peakGain(const std::vector<std::array<double, 5>>& filters, double rate)
 {
     constexpr int points = 480;
     const double low = 10, high = std::min(20000.0, rate * 0.49);
     double peak = 0;
-    for (int p = 0; p < points; ++p) {
-        const double frequency = low * std::pow(high / low, p / double(points - 1));
-        const auto z = std::polar(1.0, -2 * std::numbers::pi * frequency / rate);
-        double gain = 1;
-        for (const auto& c : targets) {
-            if (c == identity)
-                continue;
-            // c = {b0, b1, b2, a1, a2}
-            gain *= std::abs((c[0] + c[1] * z + c[2] * z * z) / (1.0 + c[3] * z + c[4] * z * z));
-        }
-        peak = std::max(peak, gain);
-    }
+    for (int p = 0; p < points; ++p)
+        peak = std::max(peak, gainAt(filters, low * std::pow(high / low, p / double(points - 1)), rate));
     return peak;
 }
 
@@ -138,11 +150,11 @@ Preset readPeacePreset(std::string_view text)
         const auto key = lowercase(trimmed(content.substr(0, separator)));
         const auto value = trimmed(content.substr(separator + 1));
         const bool channelFilter = indexed(section, "gains") || indexed(section, "filters") || indexed(section, "disabled");
-        constexpr std::array<std::string_view, 22> effects{
-            "graphiceq", "delay", "stereo balance", "spatial balance", "reverse", "upmix",
+        constexpr std::array<std::string_view, 20> effects{
+            "graphiceq", "delay", "spatial balance", "reverse", "upmix",
             "downmix 5.1", "downmix 7.1", "stereo widening", "echo count", "fake stereo",
-            "channels delay", "stereo shift", "spatial shift", "crossfeed simulation", "bass gain",
-            "treble gain", "swap speakers", "stereo expanding", "mixing stage", "muting type", "off"
+            "channels delay", "stereo shift", "spatial shift", "crossfeed simulation",
+            "swap speakers", "stereo expanding", "mixing stage", "muting type", "bass target", "off"
         };
         const bool generalEffect = section == "general" &&
             (std::find(effects.begin(), effects.end(), key) != effects.end() || indexed(key, "preamp") ||
@@ -166,6 +178,15 @@ Preset readPeacePreset(std::string_view text)
     result.preamp = get("general/preamp", 0);
     if (std::abs(result.preamp) > 30)
         throw std::runtime_error("O pré-amplificador precisa estar entre -30 e +30 dB.");
+    result.bass = get("general/bass gain", 0);
+    result.bassFrequency = get("general/bass frequency", 100);
+    result.treble = get("general/treble gain", 0);
+    result.trebleFrequency = get("general/treble frequency", 6000);
+    result.balance = get("general/stereo balance", 0);
+    if (std::abs(result.bass) > 30 || std::abs(result.treble) > 30 || std::abs(result.balance) > 0.5 ||
+        result.bassFrequency < 10 || result.bassFrequency > 20000 ||
+        result.trebleFrequency < 10 || result.trebleFrequency > 20000)
+        throw std::runtime_error("Graves, agudos ou balanço estão fora da faixa aceita.");
     for (const auto& [key, value] : values) {
         const std::string_view prefix = "frequencies/frequency";
         if (!indexed(key, prefix))
@@ -203,7 +224,10 @@ std::string writePeacePreset(const Preset& preset)
 {
     std::ostringstream stream;
     stream.imbue(std::locale::classic());
-    stream << std::setprecision(12) << "[General]\nPreAmp=" << preset.preamp << '\n';
+    stream << std::setprecision(12) << "[General]\nPreAmp=" << preset.preamp << '\n'
+           << "Bass Gain=" << preset.bass << "\nBass Frequency=" << preset.bassFrequency << '\n'
+           << "Treble Gain=" << preset.treble << "\nTreble Frequency=" << preset.trebleFrequency << '\n'
+           << "Stereo Balance=" << preset.balance << '\n';
     const auto writeSection = [&](const char* section, const char* key, auto member) {
         stream << '[' << section << "]\n";
         for (std::size_t i = 0; i < preset.bands.size(); ++i)
@@ -217,19 +241,35 @@ std::string writePeacePreset(const Preset& preset)
     return stream.str();
 }
 
+std::vector<double> responseCurve(const Preset& preset, double sampleRate, int points)
+{
+    const auto filters = presetFilters(preset, sampleRate);
+    std::vector<double> result;
+    for (int p = 0; p < points; ++p) {
+        const double frequency = 20 * std::pow(1000.0, points > 1 ? p / double(points - 1) : 0);
+        result.push_back(frequency < sampleRate * 0.5 ? 20 * std::log10(gainAt(filters, frequency, sampleRate)) : 0);
+    }
+    return result;
+}
+
 void Equalizer::configure(const Preset& preset, double sampleRate)
 {
     // A single UI writer publishes a complete set of coefficients at a time.
-    std::array<std::array<double, 5>, maxBands> targets;
-    for (std::size_t i = 0; i < targets.size(); ++i)
-        targets[i] = i < preset.bands.size() ? coefficients(preset.bands[i], sampleRate) : identity;
-    // Automatic headroom: lower the signal by as much as the bands boost it, so a
+    const auto filters = presetFilters(preset, sampleRate);
+    std::array<std::array<double, 5>, slots> targets;
+    targets.fill(identity);
+    for (std::size_t i = 0; i < std::min(preset.bands.size(), maxBands); ++i)
+        targets[i] = filters[i];
+    targets[maxBands] = filters[filters.size() - 2];
+    targets[maxBands + 1] = filters[filters.size() - 1];
+    // Automatic headroom: lower the signal by as much as the filters boost it, so a
     // bass boost cannot push the music past full scale. The user's own preamp
     // still applies on top of that.
-    const double headroom = 1 / std::max(1.0, peakGain(targets, sampleRate));
+    const double headroom = 1 / std::max(1.0, peakGain(filters, sampleRate));
 
     revision.fetch_add(1);
     pendingPreamp.store(std::pow(10.0, preset.preamp / 20) * headroom);
+    pendingBalance.store(std::clamp(preset.balance, -0.5, 0.5));
     for (std::size_t i = 0; i < pending.size(); ++i)
         for (std::size_t c = 0; c < targets[i].size(); ++c)
             pending[i][c].store(targets[i][c]);
@@ -241,14 +281,16 @@ void Equalizer::beginBlock()
     static_assert(std::atomic<double>::is_always_lock_free);
     const auto before = revision.load();
     if (before != appliedRevision && (before & 1) == 0) {
-        std::array<std::array<double, 5>, maxBands> next;
+        std::array<std::array<double, 5>, slots> next;
         const auto nextPreamp = pendingPreamp.load();
+        const auto nextBalance = pendingBalance.load();
         for (std::size_t i = 0; i < next.size(); ++i)
             for (std::size_t c = 0; c < next[i].size(); ++c)
                 next[i][c] = pending[i][c].load();
         if (before == revision.load()) {
             appliedRevision = before;
             preamp = nextPreamp;
+            balance = nextBalance;
             for (std::size_t i = 0; i < next.size(); ++i) {
                 auto& band = bands[i];
                 if (band.coefficients == next[i])
@@ -279,6 +321,16 @@ Frame Equalizer::process(Frame sample)
         left = band.filters[0].process(left);
         right = band.filters[1].process(right);
     }
+    // Balance as in the Windows version: the far side fades out and is mixed into the near side.
+    if (balance < 0) {
+        const double mixed = (1 + balance) * left - balance * right;
+        right *= 1 + 2 * balance;
+        left = mixed;
+    } else if (balance > 0) {
+        const double mixed = balance * left + (1 - balance) * right;
+        left *= 1 - 2 * balance;
+        right = mixed;
+    }
     return {
         static_cast<float>(softLimit(left)),
         static_cast<float>(softLimit(right))
@@ -289,6 +341,7 @@ void Equalizer::reset()
 {
     bands = {};
     preamp = 1;
+    balance = 0;
     appliedRevision = 0;
 }
 
