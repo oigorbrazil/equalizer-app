@@ -11,6 +11,7 @@
 #include <audiomediatype.h>
 
 #include <atomic>
+#include <cstdarg>
 #include <cstring>
 #include <memory>
 #include <new>
@@ -68,6 +69,59 @@ namespace
 		}
 		CloseHandle(file);
 		return ok;
+	}
+
+	// Diagnostic log, written only when HKLM\SOFTWARE\EqualizerOpus\EnableTrace is "true".
+	// It goes to the temporary folder of the audio service account
+	// (C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\SystemSound-engine.log).
+	// Never called from the audio thread.
+	bool traceEnabled()
+	{
+		return readString(engineKey, L"EnableTrace") == L"true";
+	}
+
+	void trace(const wchar_t* format, ...)
+	{
+		wchar_t message[1024];
+		va_list arguments;
+		va_start(arguments, format);
+		_vsnwprintf_s(message, _TRUNCATE, format, arguments);
+		va_end(arguments);
+
+		SYSTEMTIME now;
+		GetLocalTime(&now);
+		wchar_t line[1200];
+		swprintf_s(line, L"%04u-%02u-%02u %02u:%02u:%02u.%03u [%lu] %s\r\n", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond,
+			now.wMilliseconds, GetCurrentProcessId(), message);
+		const std::string text = toUtf8(line);
+
+		wchar_t folder[MAX_PATH];
+		if (GetTempPathW(MAX_PATH, folder) == 0)
+			return;
+		const std::wstring path = std::wstring(folder) + L"SystemSound-engine.log";
+		HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (file == INVALID_HANDLE_VALUE)
+			return;
+		DWORD written = 0;
+		WriteFile(file, text.data(), (DWORD)text.size(), &written, nullptr);
+		CloseHandle(file);
+	}
+
+	std::wstring describe(const std::vector<ChannelPlan>& plan, const std::vector<std::string>& names)
+	{
+		std::wstring text;
+		for (size_t i = 0; i < plan.size(); i++)
+		{
+			wchar_t part[96];
+			swprintf_s(part, L"%s%S: %.2f dB + %zu filtro(s)", i ? L", " : L"", i < names.size() ? names[i].c_str() : "?", plan[i].preampDb, plan[i].filters.size());
+			text += part;
+			for (size_t f = 0; f < plan[i].filters.size() && f < 3; f++)
+			{
+				swprintf_s(part, L" [%.0f Hz %.1f dB largura %.2f]", plan[i].filters[f].frequency, plan[i].filters[f].gain, plan[i].filters[f].width);
+				text += part;
+			}
+		}
+		return text.empty() ? L"(sem canais)" : text;
 	}
 
 	// The non-delegating IUnknown of an object that can be aggregated by the audio engine.
@@ -158,6 +212,7 @@ namespace
 				return E_INVALIDARG;
 
 			releaseChild();
+			tracing = traceEnabled();
 			APOInitSystemEffects* init = reinterpret_cast<APOInitSystemEffects*>(data);
 			const bool preMix = init->APOInit.clsid == preMixClsid;
 
@@ -199,6 +254,9 @@ namespace
 				else
 					releaseChild();
 			}
+			if (tracing)
+				trace(L"Initialize %s: %S | %s, aplica aqui=%d, APO do fabricante=%s", preMix ? L"pre-mix" : L"post-mix", deviceString.c_str(),
+					capture ? L"entrada" : L"saida", runsHere ? 1 : 0, child ? childText.c_str() : L"nenhum");
 			return S_OK;
 		}
 
@@ -259,6 +317,8 @@ namespace
 
 			releaseProcessors();
 			configPath = readString(engineKey, L"ConfigPath");
+			if (tracing)
+				trace(L"LockForProcess: %u -> %u canais, %.0f Hz, ate %u quadros, mascara 0x%X", inputChannels, outputChannels, sampleRate, maxFrames, mask);
 			if (runsHere && !configPath.empty())
 			{
 				lastSignature.clear();
@@ -337,6 +397,7 @@ namespace
 		bool capture = false;
 		bool runsHere = true;
 		bool allowSilentChange = false;
+		bool tracing = false;
 
 		unsigned inputChannels = 2, outputChannels = 2, maxFrames = 0;
 		double sampleRate = 48000.0;
@@ -398,6 +459,8 @@ namespace
 			std::vector<ChannelPlan> plan = loadConfig(source, folder + "\\config.txt");
 			if (seen == signature && !signature.empty())
 				return nullptr;
+			if (tracing)
+				trace(L"filtros carregados: %s", describe(plan, channelNames).c_str());
 			signature = seen;
 			std::unique_ptr<Processor> processor(new Processor());
 			processor->configure(plan, sampleRate);
