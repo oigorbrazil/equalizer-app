@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)]
     [string]$AutoItRoot,
@@ -14,6 +14,7 @@ $iconFile = Join-Path $sourceDirectory 'Images/icon.ico'
 $checker = Join-Path $AutoItRoot 'Au3Check.exe'
 $compiler = Join-Path $AutoItRoot 'Aut2Exe/Aut2exe.exe'
 
+& (Join-Path $PSScriptRoot 'Spectrum/Build-Spectrum.ps1') | Out-Null		# embedded in the program (FileInstall)
 & $checker -q $sourceFile
 if ($LASTEXITCODE -ne 0) {
     throw "Au3Check returned $LASTEXITCODE."

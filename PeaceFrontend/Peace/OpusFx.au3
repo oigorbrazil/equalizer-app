@@ -27,6 +27,10 @@ Global $OpusFxActive = False,$OpusFxPic = 0,$OpusFxMenuAnchor = 0,$OpusFxSignatu
 Global $OpusFxDrag = "",$OpusFxDragIndex = -1,$OpusFxDragY = 0,$OpusFxDragValue = 0,$OpusFxDragRange = 12
 Global $OpusFxWriteTimer = 0,$OpusFxPending = False,$OpusFxPrimary = False,$OpusFxSecondary = False,$OpusFxGuard = 0,$OpusFxCombos[0],$OpusFxLastPress = 0
 Global $OpusFxFamily = 0,$OpusFxFonts[4],$OpusFxFormats[3]
+; visualizer: ten levels of what is playing (OpusSpectrum.dll), each spread over ten bars from the center, as in FxSound
+Global Const $OpusFxSpectrumBands = 10,$OpusFxSpectrumBars = 10
+Global $OpusFxVisPic = 0,$OpusFxSpectrumDll = -1,$OpusFxSpectrumData = 0,$OpusFxVisTimer = 0,$OpusFxVisIdle = False
+Global $OpusFxGraph[$OpusFxSpectrumBands*$OpusFxSpectrumBars]
 Global $OpusFxEdit = 0,$OpusFxEditRow = -1,$OpusFxEditBand = -1,$OpusFxEditEsc = 1,$OpusFxFilterBand = -1
 
 Func OpusFxBuild($Window, Const ByRef $Keep)			; after the main window is built: hide the legacy layout and create the canvas
@@ -50,6 +54,9 @@ Func OpusFxBuild($Window, Const ByRef $Keep)			; after the main window is built:
 	GUICtrlSetState(-1,$GUI_DISABLE)
 	$OpusFxPic = GUICtrlCreatePic("",0,0,$OpusFxWidth,$OpusFxHeight,BitOR($SS_NOTIFY,$WS_CLIPSIBLINGS))	; enabled: a click also arrives as its control event
 	_WinAPI_SetWindowPos(GUICtrlGetHandle($OpusFxPic),$HWND_BOTTOM,0,0,0,0,BitOR($SWP_NOMOVE,$SWP_NOSIZE,$SWP_NOACTIVATE))
+	$OpusFxVisPic = GUICtrlCreatePic("",$OpusFxCurve[0],$OpusFxCurve[1],$OpusFxCurve[2],$OpusFxCurve[3])	; redrawn on its own, many times a second
+	GUICtrlSetState($OpusFxVisPic,$GUI_DISABLE)
+	OpusFxSpectrumOpen()
 	$OpusFxFamily = _GDIPlus_FontFamilyCreate("Segoe UI")
 	$OpusFxFonts[0] = _GDIPlus_FontCreate($OpusFxFamily,16,1,2)		; title
 	$OpusFxFonts[1] = _GDIPlus_FontCreate($OpusFxFamily,12,0,2)		; labels
@@ -74,6 +81,8 @@ Func OpusFxRelease()									; free the fonts when the main window is destroyed
 	If Not $OpusFxActive Then Return
 	OpusFxEndEdit(False)
 	$OpusFxActive = False
+	OpusFxSpectrumClose()
+	$OpusFxVisPic = 0
 	ToolTip("")
 	For $Index = 0 To 3
 		_GDIPlus_FontDispose($OpusFxFonts[$Index])
@@ -189,16 +198,6 @@ Func OpusFxFrequency($Band)
 	Return Number(GUICtrlRead($Frequencies[$Band]))
 EndFunc
 
-Func OpusFxRange()										; visible gain range of the visualizer (the band sliders always show +/- $dBLimit)
-	Local $Peak = 0
-	For $Band = 0 To OpusFxBandCount()-1
-		$Peak = Max($Peak,Abs(OpusFxGain($Band)))
-	Next
-	If $Peak <= 12 Then Return 12
-	If $Peak <= 24 Then Return Min(24,$dBLimit)
-	Return $dBLimit
-EndFunc
-
 Func OpusFxSetGain($Band,$Gain)
 	$Gain = Clamp($dBSnapValue*Round($Gain/$dBSnapValue),-$dBLimit,$dBLimit)
 	If $Gain = OpusFxGain($Band) Then Return False
@@ -251,6 +250,7 @@ Func OpusFxInput($Window, Const ByRef $Message)		; $Message is the GUIGetMsg(1) 
 		$SecondaryPressed = False
 	EndIf
 	If $PrimaryPressed Or $SecondaryPressed Or $Primary Then $OpusFxLastPress = TimerInit()	; the click event follows the release
+	If TimerDiff($OpusFxVisTimer) > 33 Then OpusFxVisualize($Window)
 	If $OpusFxEdit Then										; a field is being typed: Enter or a click elsewhere keeps it, Esc cancels
 		Local $Enter = _WinAPI_GetAsyncKeyState(0x0D),$Escape = _WinAPI_GetAsyncKeyState(0x1B)
 		Local $Focused = WinActive($Window) And ControlGetHandle($Window,"",ControlGetFocus($Window)) = GUICtrlGetHandle($OpusFxEdit)
@@ -508,95 +508,6 @@ Func OpusFxFrequencyText($Frequency)
 	Return OpusFxDecimal($Frequency/1000,$Frequency < 10000 ? 2 : 1) & " kHz"
 EndFunc
 
-; ---- response ----------------------------------------------------------------------------------
-
-Func OpusFxBiquad($Type,$Frequency,$Gain,$Quality)	; RBJ coefficients [b0,b1,b2,a1,a2] normalized by a0
-	Local $Result[5] = [1,0,0,0,0]
-	Local $Rate = $SampleFrequency > 0 ? $SampleFrequency : 48000
-	If $Frequency <= 0 Or $Frequency >= $Rate/2 Then Return $Result
-	If $Quality <= 0 Then $Quality = 0.707
-	Local $A = 10^($Gain/40),$W = 2*$Pi*$Frequency/$Rate,$Cos = Cos($W),$Alpha = Sin($W)/(2*$Quality),$Root = 2*Sqrt($A)*$Alpha
-	Local $B0,$B1,$B2,$A0,$A1,$A2
-	Switch $Type
-		Case "peak"
-			$B0 = 1+$Alpha*$A
-			$B1 = -2*$Cos
-			$B2 = 1-$Alpha*$A
-			$A0 = 1+$Alpha/$A
-			$A1 = -2*$Cos
-			$A2 = 1-$Alpha/$A
-		Case "low"
-			$B0 = $A*(($A+1)-($A-1)*$Cos+$Root)
-			$B1 = 2*$A*(($A-1)-($A+1)*$Cos)
-			$B2 = $A*(($A+1)-($A-1)*$Cos-$Root)
-			$A0 = ($A+1)+($A-1)*$Cos+$Root
-			$A1 = -2*(($A-1)+($A+1)*$Cos)
-			$A2 = ($A+1)+($A-1)*$Cos-$Root
-		Case Else
-			$B0 = $A*(($A+1)+($A-1)*$Cos+$Root)
-			$B1 = -2*$A*(($A-1)+($A+1)*$Cos)
-			$B2 = $A*(($A+1)+($A-1)*$Cos-$Root)
-			$A0 = ($A+1)-($A-1)*$Cos+$Root
-			$A1 = 2*(($A-1)-($A+1)*$Cos)
-			$A2 = ($A+1)-($A-1)*$Cos-$Root
-	EndSwitch
-	$Result[0] = $B0/$A0
-	$Result[1] = $B1/$A0
-	$Result[2] = $B2/$A0
-	$Result[3] = $A1/$A0
-	$Result[4] = $A2/$A0
-	Return $Result
-EndFunc
-
-Func OpusFxResponse($Points)						; total gain in dB at $Points log-spaced frequencies from 20 Hz to 20 kHz
-	Local $Filters[OpusFxBandCount()+2][5],$FilterCount = 0,$Coefficients
-	Local $Graphic = $Equalizer[$CurrentSpeaker][0][4]
-	For $Band = 0 To OpusFxBandCount()-1
-		If $Equalizer[$CurrentSpeaker][5][$Band] <> 0 Then ContinueLoop
-		Local $Type = $Equalizer[$CurrentSpeaker][4][$Band],$Kind = "peak",$Quality = Number(GUICtrlRead($Qualities[$Band]))
-		If Not $Graphic Then
-			Switch $Type
-				Case 0
-					$Kind = "peak"
-				Case 4,8,14,16
-					$Kind = "low"
-				Case 5,9,15,17
-					$Kind = "high"
-				Case Else
-					ContinueLoop
-			EndSwitch
-			If $Type = 4 Or $Type = 5 Or $Type = 8 Or $Type = 9 Then $Quality = 0.707
-		EndIf
-		If OpusFxGain($Band) = 0 Then ContinueLoop
-		$Coefficients = OpusFxBiquad($Kind,OpusFxFrequency($Band),OpusFxGain($Band),$Quality)
-		For $Index = 0 To 4
-			$Filters[$FilterCount][$Index] = $Coefficients[$Index]
-		Next
-		$FilterCount += 1
-	Next
-	For $Shelf = 0 To 1									; bass and treble shortcuts
-		Local $ShelfGain = $Effects[14+$Shelf][0]
-		If $ShelfGain = 0 Then ContinueLoop
-		$Coefficients = OpusFxBiquad($Shelf = 0 ? "low" : "high",$Effects[14+$Shelf][1] > 0 ? $Effects[14+$Shelf][1] : ($Shelf = 0 ? 100 : 6000),$ShelfGain,0.707)
-		For $Index = 0 To 4
-			$Filters[$FilterCount][$Index] = $Coefficients[$Index]
-		Next
-		$FilterCount += 1
-	Next
-	Local $Gains[$Points],$Rate = $SampleFrequency > 0 ? $SampleFrequency : 48000
-	For $Point = 0 To $Points-1
-		Local $W = 2*$Pi*20*1000^($Point/($Points-1))/$Rate,$C1 = Cos($W),$C2 = Cos(2*$W),$Total = 0
-		For $Filter = 0 To $FilterCount-1
-			Local $B0 = $Filters[$Filter][0],$B1 = $Filters[$Filter][1],$B2 = $Filters[$Filter][2],$A1 = $Filters[$Filter][3],$A2 = $Filters[$Filter][4]
-			Local $Numerator = $B0*$B0+$B1*$B1+$B2*$B2+2*($B0*$B1+$B1*$B2)*$C1+2*$B0*$B2*$C2
-			Local $Denominator = 1+$A1*$A1+$A2*$A2+2*($A1+$A1*$A2)*$C1+2*$A2*$C2
-			If $Numerator > 0 And $Denominator > 0 Then $Total += 10*Log($Numerator/$Denominator)/Log(10)
-		Next
-		$Gains[$Point] = $Total
-	Next
-	Return $Gains
-EndFunc
-
 ; ---- drawing -----------------------------------------------------------------------------------
 
 Func OpusFxRoundRect($Graphics,$X,$Y,$Width,$Height,$Radius,$Color)
@@ -674,24 +585,8 @@ Func OpusFxRedraw()
 	OpusFxRoundRect($Graphics,40,$OpusFxPickerY,470,40,6,$SkinBoxColor)		; behind the pickers while they repaint
 	OpusFxRoundRect($Graphics,530,$OpusFxPickerY,470,40,6,$SkinBoxColor)
 
-	; visualizer: 4 px bars of the response, up for a boost and down for a cut; a dashed line when flat
+	; visualizer panel: the bars are drawn on their own control (OpusFxVisualize)
 	OpusFxRoundRect($Graphics,$OpusFxCurve[0],$OpusFxCurve[1],$OpusFxCurve[2],$OpusFxCurve[3],8,$OpusFxPanelColor)
-	Local $Range = OpusFxRange(),$Light = OpusFxBlend($Accent,0xFFFFFF,0.45)
-	Local $CurveMid = $OpusFxCurve[1]+$OpusFxCurve[3]/2,$CurveHalf = $OpusFxCurve[3]/2-12
-	Local Const $Bars = 96
-	Local $Gains = OpusFxResponse($Bars),$BarStep = ($OpusFxCurve[2]-40)/($Bars-1)
-	Local $Up = _GDIPlus_LineBrushCreate(0,$CurveMid-$CurveHalf,0,$CurveMid+1,0xFF000000+$Accent,0xFF000000+$Light,1)
-	Local $Down = _GDIPlus_LineBrushCreate(0,$CurveMid-1,0,$CurveMid+$CurveHalf,0xFF000000+$Light,0xFF000000+$Accent,1)
-	For $Bar = 0 To $Bars-1
-		Local $BarX = $OpusFxCurve[0]+20+$Bar*$BarStep-2,$BarHeight = Max(1.5,Clamp(Abs($Gains[$Bar])/$Range,0,1)*$CurveHalf)
-		If $Gains[$Bar] >= 0 Then
-			_GDIPlus_GraphicsFillRect($Graphics,$BarX,$CurveMid-$BarHeight,4,$BarHeight,$Up)
-		Else
-			_GDIPlus_GraphicsFillRect($Graphics,$BarX,$CurveMid,4,$BarHeight,$Down)
-		EndIf
-	Next
-	_GDIPlus_BrushDispose($Down)
-	_GDIPlus_BrushDispose($Up)
 
 	; band editor: a gain scale, dashed slider tracks, a thin line through the thumbs with a fading fill, then the band fields
 	OpusFxRoundRect($Graphics,$OpusFxBands[0],$OpusFxBands[1],$OpusFxBands[2],$OpusFxBands[3],8,$OpusFxPanelColor)
@@ -787,6 +682,84 @@ Func OpusFxRedraw()
 	If GUICtrlSendMsg($OpusFxPic,$STM_GETIMAGE,$IMAGE_BITMAP,0) <> $Handle Then _WinAPI_DeleteObject($Handle)
 EndFunc
 
+
+; ---- visualizer ------------------------------------------------------------------------------
+
+Func OpusFxSpectrumOpen()								; extract and start the level meter of the default output
+	If $OpusFxSpectrumDll <> -1 Then Return
+	Local $Folder = @LocalAppDataDir & "\System Sound",$Path = $Folder & "\OpusSpectrum.dll"
+	DirCreate($Folder)
+	FileInstall("OpusSpectrum.dll",$Path,1)				; fails while another copy uses it: the file there is then used
+	$OpusFxSpectrumDll = DllOpen($Path)
+	If $OpusFxSpectrumDll = -1 Then Return
+	DllCall($OpusFxSpectrumDll,"int:cdecl","OpusSpectrumStart")
+	$OpusFxSpectrumData = DllStructCreate("float[" & $OpusFxSpectrumBands & "]")
+	For $Index = 0 To UBound($OpusFxGraph)-1
+		$OpusFxGraph[$Index] = 0
+	Next
+	$OpusFxVisIdle = False
+EndFunc
+
+Func OpusFxSpectrumClose()
+	If $OpusFxSpectrumDll = -1 Then Return
+	DllCall($OpusFxSpectrumDll,"none:cdecl","OpusSpectrumStop")
+	DllClose($OpusFxSpectrumDll)
+	$OpusFxSpectrumDll = -1
+EndFunc
+
+Func OpusFxVisualize($Window)							; one frame: each level enters at the center of its group and moves outwards
+	$OpusFxVisTimer = TimerInit()
+	If Not $OpusFxActive Or $OpusFxVisPic = 0 Then Return
+	Local $State = WinGetState($Window)
+	If Not BitAND($State,2) Or BitAND($State,16) Then Return	; hidden or minimized
+	Local $Silent = True
+	If $OpusFxSpectrumDll <> -1 Then
+		DllCall($OpusFxSpectrumDll,"int:cdecl","OpusSpectrumRead","struct*",$OpusFxSpectrumData,"int",$OpusFxSpectrumBands)
+		For $Band = 0 To $OpusFxSpectrumBands-1
+			Local $Value = DllStructGetData($OpusFxSpectrumData,1,$Band+1),$First = $Band*$OpusFxSpectrumBars
+			If $Value < 0 Or $Value > 1 Then $Value = 0
+			For $Bar = 0 To $OpusFxSpectrumBars/2-1
+				$OpusFxGraph[$First+$Bar] = $OpusFxGraph[$First+$Bar+1]
+				$OpusFxGraph[$First+$OpusFxSpectrumBars-1-$Bar] = $OpusFxGraph[$First+$Bar+1]
+			Next
+			$OpusFxGraph[$First+$OpusFxSpectrumBars/2] = $Value
+		Next
+		For $Index = 0 To UBound($OpusFxGraph)-1
+			If $OpusFxGraph[$Index] > 0.005 Then $Silent = False
+		Next
+	EndIf
+	If $Silent And $OpusFxVisIdle Then Return				; the flat line is already on screen
+	$OpusFxVisIdle = $Silent
+	OpusFxVisDraw()
+EndFunc
+
+Func OpusFxVisDraw()									; 100 bars of 4 px, centered, 100 px at full level; a dashed line in silence
+	Local $Width = $OpusFxCurve[2],$Height = $OpusFxCurve[3],$Middle = $Height/2
+	Local $Accent = $OnOffSwitch And Not $Muted ? $OpusFxAccent : 0x9A9A9A,$Light = OpusFxBlend($Accent,0xFFFFFF,0.45)
+	Local $Bitmap = _GDIPlus_BitmapCreateFromScan0($Width,$Height)
+	Local $Graphics = _GDIPlus_ImageGetGraphicsContext($Bitmap)
+	_GDIPlus_GraphicsSetSmoothingMode($Graphics,$GDIP_SMOOTHINGMODE_HIGHQUALITY)
+	_GDIPlus_GraphicsClear($Graphics,0xFF000000+$OpusFxOuterColor)
+	OpusFxRoundRect($Graphics,0,0,$Width,$Height,8,$OpusFxPanelColor)
+	_GDIPlus_GraphicsSetSmoothingMode($Graphics,$GDIP_SMOOTHINGMODE_NONE)
+	Local $Up = _GDIPlus_LineBrushCreate(0,$Middle-50,0,$Middle+0.5,0xFF000000+$Accent,0xFF000000+$Light,1)
+	Local $Down = _GDIPlus_LineBrushCreate(0,$Middle-0.5,0,$Middle+50,0xFF000000+$Light,0xFF000000+$Accent,1)
+	Local $X = 27
+	For $Index = 0 To UBound($OpusFxGraph)-1
+		Local $Bar = Max(1,$OpusFxGraph[$Index]*100)
+		_GDIPlus_GraphicsFillRect($Graphics,$X,$Middle-$Bar/2,4,$Bar/2,$Up)
+		_GDIPlus_GraphicsFillRect($Graphics,$X,$Middle,4,$Bar/2,$Down)
+		$X += 9.1
+	Next
+	_GDIPlus_BrushDispose($Down)
+	_GDIPlus_BrushDispose($Up)
+	_GDIPlus_GraphicsDispose($Graphics)
+	Local $Handle = _GDIPlus_BitmapCreateHBITMAPFromBitmap($Bitmap)
+	_GDIPlus_BitmapDispose($Bitmap)
+	Local $Previous = GUICtrlSendMsg($OpusFxVisPic,$STM_SETIMAGE,$IMAGE_BITMAP,$Handle)
+	If $Previous Then _WinAPI_DeleteObject($Previous)
+	If GUICtrlSendMsg($OpusFxVisPic,$STM_GETIMAGE,$IMAGE_BITMAP,0) <> $Handle Then _WinAPI_DeleteObject($Handle)
+EndFunc
 
 ; ---- settings window ---------------------------------------------------------------------------
 ; Same look as the main window: title bar, a tab list on the left (Áudio, Geral, Ajuda) and the page on the right.
