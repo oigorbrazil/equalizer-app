@@ -31,16 +31,11 @@ const unsigned windowColor = 0x181818, outerColor = 0x131313, panelColor = 0x0F0
 const NSRect presetRect = {{40, 72}, {469, 40}};
 const NSRect deviceRect = {{529, 72}, {471, 40}};
 const NSRect curveRect = {{40, 132}, {960, 120}};
-const NSRect effectsRect = {{40, 268}, {169, 256}};
-const NSRect bandsRect = {{226, 268}, {774, 256}};
+const NSRect bandsRect = {{40, 268}, {960, 256}};
 const NSRect menuRect = {{146, 12}, {30, 28}};
-const CGFloat bandLeft = 277, bandRight = 943, zeroY = 375, span = 74;
+const CGFloat bandLeft = 97, bandRight = 943, zeroY = 375, span = 74;
 const CGFloat labelY = 468, knobY = 502, knobRadius = 12;
-const CGFloat trackLeft = 55, trackRight = 194, rowY = 290, rowStep = 56;
 const CGFloat powerX = 1000, powerY = 26, powerRadius = 11;
-// effect rows: preamp, bass, treble, balance
-const double effectMinimum[4] = {-20, -20, -20, -0.5};
-const double effectMaximum[4] = {20, 20, 20, 0.5};
 
 NSColor* gray(unsigned hex, CGFloat alpha = 1)
 {
@@ -107,16 +102,6 @@ NSString* frequencyText(double frequency)
     return [decimal(frequency / 1000, frequency < 10000 ? 2 : 1) stringByAppendingString:@" kHz"];
 }
 
-NSString* effectText(int row, double value)
-{
-    if (row == 3) {
-        if (std::abs(value) < 0.005)
-            return @"Centro";
-        return [NSString stringWithFormat:@"%@ %.0f%%", value < 0 ? @"E" : @"D", std::abs(value) * 200];
-    }
-    return [gainText(value) stringByAppendingString:@" dB"];
-}
-
 void drawText(NSString* text, NSRect rect, CGFloat size, NSFontWeight weight, unsigned color, NSTextAlignment align)
 {
     NSMutableParagraphStyle* style = [NSMutableParagraphStyle new];
@@ -165,36 +150,6 @@ void fillUnder(NSBezierPath* line, CGFloat base, CGFloat top, unsigned color)
     [area addClip];
     [gradient drawFromPoint:NSMakePoint(0, top) toPoint:NSMakePoint(0, base + 1) options:0];
     [context restoreGraphicsState];
-}
-
-// Bipolar effect slider: rail, fill from the centre, round thumb.
-void drawSlider(CGFloat y, double ratio, unsigned accent, unsigned dim)
-{
-    const CGFloat centre = (trackLeft + trackRight) / 2;
-    const CGFloat thumb = trackLeft + std::clamp(ratio, 0.0, 1.0) * (trackRight - trackLeft);
-    NSBezierPath* rail = [NSBezierPath bezierPath];
-    [rail moveToPoint:NSMakePoint(trackLeft, y)];
-    [rail lineToPoint:NSMakePoint(trackRight, y)];
-    rail.lineWidth = 3;
-    rail.lineCapStyle = NSLineCapStyleRound;
-    [gray(dim) setStroke];
-    [rail stroke];
-    if (std::abs(thumb - centre) >= 1) {
-        NSBezierPath* fill = [NSBezierPath bezierPath];
-        [fill moveToPoint:NSMakePoint(centre, y)];
-        [fill lineToPoint:NSMakePoint(thumb, y)];
-        fill.lineWidth = 3;
-        [gray(accent) setStroke];
-        [fill stroke];
-    }
-    [gray(0x5A5A5A) setFill];
-    NSRectFill(NSMakeRect(centre - 0.5, y - 5, 1, 10));
-    NSBezierPath* ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(thumb - 6, y - 6, 12, 12)];
-    [NSColor.blackColor setFill];
-    [ring fill];
-    ring.lineWidth = 2.5;
-    [gray(accent) setStroke];
-    [ring stroke];
 }
 
 // 270 degree arc knob with a pointer (angles in the flipped view turn clockwise).
@@ -276,7 +231,7 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
 @end
 
 // The whole simple-mode window, drawn like the Windows canvas (OpusFx.au3):
-// header, device box, response curve, effects panel and band editor.
+// header, device box, response curve, band editor.
 @interface SSFxView : NSView
 @property(nonatomic, weak) id<SSFxDelegate> delegate;
 @property(nonatomic) opus::Preset* preset;
@@ -287,7 +242,7 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
 @end
 
 @implementation SSFxView {
-    int _drag;            // 0 none, 1 gain, 2 frequency, 3 effect row
+    int _drag;            // 0 none, 1 gain, 2 frequency
     std::size_t _index;
     CGFloat _startY;
     double _startValue;
@@ -315,27 +270,6 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
     for (const auto& band : _preset->bands)
         peak = std::max(peak, std::abs(band.gain));
     return peak <= 12 ? 12 : (peak <= 24 ? 24 : 30);
-}
-
-- (double)effect:(int)row
-{
-    switch (row) {
-    case 0: return _preset->preamp;
-    case 1: return _preset->bass;
-    case 2: return _preset->treble;
-    default: return _preset->balance;
-    }
-}
-
-- (BOOL)setEffect:(int)row value:(double)value
-{
-    value = std::clamp(value, effectMinimum[row], effectMaximum[row]);
-    value = row == 3 ? std::round(value * 100) / 100 : (row == 0 ? std::round(value * 10) / 10 : std::round(value * 2) / 2);
-    double* target = row == 0 ? &_preset->preamp : (row == 1 ? &_preset->bass : (row == 2 ? &_preset->treble : &_preset->balance));
-    if (*target == value)
-        return NO;
-    *target = value;
-    return YES;
 }
 
 - (BOOL)setGain:(std::size_t)band value:(double)value
@@ -379,14 +313,6 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
             _range = self.range;
             return YES;
         }
-    } else if (point.x >= trackLeft - 10 && point.x <= trackRight + 10) {
-        for (int row = 0; row < 4; ++row) {
-            if (std::abs(point.y - (rowY + rowStep * row + 22)) > 12)
-                continue;
-            _drag = 3;
-            _index = static_cast<std::size_t>(row);
-            return YES;
-        }
     }
     return NO;
 }
@@ -399,11 +325,6 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
     case 2: {
         const double position = std::log(_startValue / 20) / std::log(1000.0) + (_startY - point.y) / 300;
         return [self setFrequency:_index value:20 * std::pow(1000.0, std::clamp(position, 0.0, 1.0))];
-    }
-    case 3: {
-        const int row = static_cast<int>(_index);
-        const double ratio = std::clamp((point.x - trackLeft) / (trackRight - trackLeft), 0.0, 1.0);
-        return [self setEffect:row value:effectMinimum[row] + ratio * (effectMaximum[row] - effectMinimum[row])];
     }
     default:
         return NO;
@@ -449,11 +370,11 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
     self.needsDisplay = YES;
 }
 
-- (void)rightMouseDown:(NSEvent*)event          // resets the band gain or the effect under the mouse
+- (void)rightMouseDown:(NSEvent*)event          // resets the band gain under the mouse
 {
     if (!_preset || ![self hit:[self convertPoint:event.locationInWindow fromView:nil]])
         return;
-    const BOOL changed = _drag == 1 ? [self setGain:_index value:0] : (_drag == 3 ? [self setEffect:static_cast<int>(_index) value:0] : NO);
+    const BOOL changed = _drag == 1 ? [self setGain:_index value:0] : NO;
     _drag = 0;
     if (changed) {
         [_delegate fxChanged:YES];
@@ -471,10 +392,6 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
         changed = [self setGain:_index value:_preset->bands[_index].gain + 0.5 * direction];
     else if (_drag == 2)
         changed = [self setFrequency:_index value:_preset->bands[_index].frequency * std::pow(2.0, direction / 12)];
-    else if (_drag == 3) {
-        const int row = static_cast<int>(_index);
-        changed = [self setEffect:row value:[self effect:row] + (row == 3 ? 0.01 : 0.5) * direction];
-    }
     _drag = 0;
     if (changed) {
         [_delegate fxChanged:YES];
@@ -539,18 +456,6 @@ void drawKnob(NSPoint centre, CGFloat radius, double ratio, unsigned accent, uns
     NSString* bottom = [NSString stringWithFormat:@"−%g dB", range];
     drawText(top, NSMakeRect(NSMaxX(curveRect) - 90, NSMinY(curveRect) + 4, 82, 16), 10, NSFontWeightRegular, 0x6A6A6A, NSTextAlignmentRight);
     drawText(bottom, NSMakeRect(NSMaxX(curveRect) - 90, NSMaxY(curveRect) - 20, 82, 16), 10, NSFontWeightRegular, 0x6A6A6A, NSTextAlignmentRight);
-
-    // effects panel
-    roundRect(effectsRect, 6, panelColor);
-    NSArray<NSString*>* names = @[@"Pré-amplificador", @"Graves", @"Agudos", @"Balanço"];
-    for (int row = 0; row < 4; ++row) {
-        const CGFloat y = rowY + rowStep * row;
-        const double value = [self effect:row];
-        drawText(names[row], NSMakeRect(trackLeft - 2, y, 96, 16), 10.5, NSFontWeightRegular, 0xD8D8D8, NSTextAlignmentLeft);
-        drawText(effectText(row, value), NSMakeRect(trackLeft + 60, y, trackRight - trackLeft - 58, 16), 10.5, NSFontWeightSemibold,
-            value == 0 ? 0x8A8A8A : 0xFFFFFF, NSTextAlignmentRight);
-        drawSlider(y + 22, (value - effectMinimum[row]) / (effectMaximum[row] - effectMinimum[row]), accent, dim);
-    }
 
     // band editor
     roundRect(bandsRect, 6, panelColor);

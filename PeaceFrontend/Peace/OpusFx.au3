@@ -1,4 +1,4 @@
-; System Sound simple mode: one window drawn with GDI+ (header, preset and device pickers,
+﻿; System Sound simple mode: one window drawn with GDI+ (header, preset and device pickers,
 ; response curve, effects panel and band editor). The legacy controls of the main window stay
 ; alive off screen and keep holding the values, so writing the configuration is unchanged.
 #include-once
@@ -8,15 +8,11 @@ Global Const $OpusFxAccent = 0x3FB6FF				; System Sound accent color (RGB); chan
 Global Const $OpusFxWindowColor = 0x181818,$OpusFxOuterColor = 0x131313,$OpusFxPanelColor = 0x0F0F0F
 ; layout
 Global Const $OpusFxCurve[4] = [40,132,960,120]			; x, y, width, height
-Global Const $OpusFxEffects[4] = [40,268,169,256]
-Global Const $OpusFxBands[4] = [226,268,774,256]
-Global Const $OpusFxBandLeft = 277,$OpusFxBandRight = 943,$OpusFxZeroY = 375,$OpusFxSpan = 74
+Global Const $OpusFxBands[4] = [40,268,960,256]
+Global Const $OpusFxBandLeft = 97,$OpusFxBandRight = 943,$OpusFxZeroY = 375,$OpusFxSpan = 74
 Global Const $OpusFxLabelY = 468,$OpusFxKnobY = 502,$OpusFxKnobRadius = 12
-Global Const $OpusFxTrackLeft = 55,$OpusFxTrackRight = 194,$OpusFxRowY = 290,$OpusFxRowStep = 56
 Global Const $OpusFxPower[3] = [1000,26,11]				; center x, center y, radius
 Global Const $OpusFxMenu[4] = [146,12,30,28]
-; effect rows: preamp, bass, treble, balance
-Global Const $OpusFxEffectMin[4] = [-20,-20,-20,-0.5],$OpusFxEffectMax[4] = [20,20,20,0.5]
 
 Global $OpusFxActive = False,$OpusFxPic = 0,$OpusFxMenuAnchor = 0,$OpusFxSignature = "",$OpusFxCheckTimer = 0
 Global $OpusFxDrag = "",$OpusFxDragIndex = -1,$OpusFxDragY = 0,$OpusFxDragValue = 0,$OpusFxDragRange = 12
@@ -122,19 +118,6 @@ Func OpusFxRange()										; visible gain range of the band editor and the curv
 	Return $dBLimit
 EndFunc
 
-Func OpusFxEffect($Row)
-	Switch $Row
-		Case 0
-			Return Number(GUICtrlRead($PreAmp))
-		Case 1
-			Return $Effects[14][0]
-		Case 2
-			Return $Effects[15][0]
-		Case Else
-			Return $Effects[2][0]
-	EndSwitch
-EndFunc
-
 Func OpusFxSetGain($Band,$Gain)
 	$Gain = Clamp($dBSnapValue*Round($Gain/$dBSnapValue),-$dBLimit,$dBLimit)
 	If $Gain = OpusFxGain($Band) Then Return False
@@ -148,43 +131,6 @@ Func OpusFxSetFrequency($Band,$Frequency)
 	$Frequency = $Frequency < 100 ? Round($Frequency) : ($Frequency < 1000 ? 5*Round($Frequency/5) : 10*Round($Frequency/10))
 	If $Frequency = OpusFxFrequency($Band) Then Return False
 	GUICtrlSetData($Frequencies[$Band],$Frequency)
-	Return True
-EndFunc
-
-Func OpusFxSetEffect($Row,$Value)
-	$Value = Clamp($Value,$OpusFxEffectMin[$Row],$OpusFxEffectMax[$Row])
-	Switch $Row
-		Case 0
-			$Value = Clamp($dBSnapValue*Round($Value/$dBSnapValue),-$dBPreAmpLimit,$dBPreAmpLimit)
-			If $Value = OpusFxEffect(0) Then Return False
-			GUICtrlSetData($PreAmp,$Value)
-			GUICtrlSetData($PreAmpSlider,$Value*$dBMultiplier)
-			If $CurrentSpeaker = 0 Then SetPreAmpsOnGUIs($Value)
-		Case 1,2
-			$Value = Round($Value*2)/2
-			Local $Index = $Row = 1 ? 14 : 15
-			If $Value = $Effects[$Index][0] Then Return False
-			$Effects[$Index][0] = $Value
-			GUICtrlSetData($Row = 1 ? $BassSlider : $TrebleSlider,$Value*$dBMultiplier)
-			GUICtrlSetData($Row = 1 ? $Bass : $Treble,$Value)
-			If $GUIEffects <> -1 Then
-				RotaryKnobSetValue($Row = 1 ? $KnobBassGain : $KnobTrebleGain,$Value)
-				RotaryKnobEnable($Row = 1 ? $KnobBassFrequency : $KnobTrebleFrequency,$Value <> 0)
-				If $Row = 1 Then SwitchKnobEnable($SwitchSubwoofer,$Value <> 0)
-			EndIf
-			SetEffectsButtons()
-		Case Else
-			$Value = Round($Value*100)/100
-			If $Value = $Effects[2][0] Then Return False
-			$Effects[2][0] = $Value
-			GUICtrlSetData($BalanceSlider,$Value*200)
-			GUICtrlSetData($Balance,$Value*2)
-			If $GUIEffects <> -1 Then
-				RotaryKnobSetValue($KnobBalanceStereo,2*$Value)
-				RotaryKnobEnable($KnobBalanceAmp,$Value <> 0)
-			EndIf
-			SetEffectsButtons()
-	EndSwitch
 	Return True
 EndFunc
 
@@ -252,8 +198,6 @@ Func OpusFxInput($Window, Const ByRef $Message)		; $Message is the GUIGetMsg(1) 
 				Switch $OpusFxDrag
 					Case "gain"
 						$Changed = OpusFxSetGain($OpusFxDragIndex,0)
-					Case "fx"
-						$Changed = OpusFxSetEffect($OpusFxDragIndex,0)
 				EndSwitch
 				$OpusFxDrag = ""
 				If $Changed Then
@@ -296,13 +240,6 @@ Func OpusFxHit($X,$Y)									; start a drag on the control under the mouse
 			$OpusFxDragRange = OpusFxRange()
 			Return True
 		Next
-	ElseIf $X >= $OpusFxTrackLeft-10 And $X <= $OpusFxTrackRight+10 Then
-		For $Row = 0 To 3
-			If Abs($Y-($OpusFxRowY+$OpusFxRowStep*$Row+22)) > 12 Then ContinueLoop
-			$OpusFxDrag = "fx"
-			$OpusFxDragIndex = $Row
-			Return True
-		Next
 	EndIf
 	Return False
 EndFunc
@@ -317,10 +254,6 @@ Func OpusFxDragTo($X,$Y)
 			Local $Position = Log($OpusFxDragValue/20)/Log(1000)+($OpusFxDragY-$Y)/300
 			$Changed = OpusFxSetFrequency($Band,20*1000^Clamp($Position,0,1))
 			ToolTip(OpusText("Frequ" & ChrW(234) & "ncia: ","Frequency: ") & OpusFxFrequencyText(OpusFxFrequency($Band)))
-		Case "fx"
-			Local $Row = $OpusFxDragIndex
-			Local $Ratio = Clamp(($X-$OpusFxTrackLeft)/($OpusFxTrackRight-$OpusFxTrackLeft),0,1)
-			$Changed = OpusFxSetEffect($Row,$OpusFxEffectMin[$Row]+$Ratio*($OpusFxEffectMax[$Row]-$OpusFxEffectMin[$Row]))
 	EndSwitch
 	Return $Changed
 EndFunc
@@ -346,14 +279,6 @@ EndFunc
 Func OpusFxFrequencyText($Frequency)
 	If $Frequency < 1000 Then Return Round($Frequency) & " Hz"
 	Return OpusFxDecimal($Frequency/1000,$Frequency < 10000 ? 2 : 1) & " kHz"
-EndFunc
-
-Func OpusFxEffectText($Row,$Value)
-	If $Row = 3 Then
-		If Abs($Value) < 0.005 Then Return OpusText("Centro","Center")
-		Return ($Value < 0 ? OpusText("E ","L ") : OpusText("D ","R ")) & Round(Abs($Value)*200) & "%"
-	EndIf
-	Return OpusFxGainText($Value) & " dB"
 EndFunc
 
 ; ---- response ----------------------------------------------------------------------------------
@@ -549,16 +474,6 @@ Func OpusFxRedraw()
 	OpusFxText($Graphics,"+" & $Range & " dB",$OpusFxCurve[0]+$OpusFxCurve[2]-90,$OpusFxCurve[1]+4,82,16,2,0x6A6A6A,2)
 	OpusFxText($Graphics,ChrW(8722) & $Range & " dB",$OpusFxCurve[0]+$OpusFxCurve[2]-90,$OpusFxCurve[1]+$OpusFxCurve[3]-20,82,16,2,0x6A6A6A,2)
 
-	; effects panel
-	OpusFxRoundRect($Graphics,$OpusFxEffects[0],$OpusFxEffects[1],$OpusFxEffects[2],$OpusFxEffects[3],6,$OpusFxPanelColor)
-	Local $Names[4] = [OpusText("Pr" & ChrW(233) & "-amplificador","Preamp"),OpusText("Graves","Bass"),OpusText("Agudos","Treble"),OpusText("Balan" & ChrW(231) & "o","Balance")]
-	For $Row = 0 To 3
-		Local $RowY = $OpusFxRowY+$OpusFxRowStep*$Row,$Value = OpusFxEffect($Row)
-		OpusFxText($Graphics,$Names[$Row],$OpusFxTrackLeft-2,$RowY,90,16,2,0xD8D8D8)
-		OpusFxText($Graphics,OpusFxEffectText($Row,$Value),$OpusFxTrackLeft+60,$RowY,$OpusFxTrackRight-$OpusFxTrackLeft-58,16,3,$Value = 0 ? 0x8A8A8A : 0xFFFFFF,2)
-		OpusFxSlider($Graphics,$RowY+22,($Value-$OpusFxEffectMin[$Row])/($OpusFxEffectMax[$Row]-$OpusFxEffectMin[$Row]),$Accent,$Dim)
-	Next
-
 	; band editor
 	OpusFxRoundRect($Graphics,$OpusFxBands[0],$OpusFxBands[1],$OpusFxBands[2],$OpusFxBands[3],6,$OpusFxPanelColor)
 	Local $Count = OpusFxBandCount(),$Nodes[$Count+1][2]
@@ -605,28 +520,6 @@ Func OpusFxRedraw()
 	Local $Previous = GUICtrlSendMsg($OpusFxPic,$STM_SETIMAGE,$IMAGE_BITMAP,$Handle)
 	If $Previous Then _WinAPI_DeleteObject($Previous)
 	If GUICtrlSendMsg($OpusFxPic,$STM_GETIMAGE,$IMAGE_BITMAP,0) <> $Handle Then _WinAPI_DeleteObject($Handle)
-EndFunc
-
-Func OpusFxSlider($Graphics,$Y,$Ratio,$Accent,$Dim)	; bipolar effect slider: rail, fill from the center, round thumb
-	Local $Left = $OpusFxTrackLeft,$Right = $OpusFxTrackRight,$Center = ($Left+$Right)/2
-	Local $ThumbX = $Left+Clamp($Ratio,0,1)*($Right-$Left)
-	Local $Pen = _GDIPlus_PenCreate(0xFF000000+$Dim,3)
-	_GDIPlus_PenSetLineCap($Pen,2,2,2)
-	_GDIPlus_GraphicsDrawLine($Graphics,$Left,$Y,$Right,$Y,$Pen)
-	_GDIPlus_PenDispose($Pen)
-	If Abs($ThumbX-$Center) >= 1 Then
-		$Pen = _GDIPlus_PenCreate(0xFF000000+$Accent,3)
-		_GDIPlus_GraphicsDrawLine($Graphics,$Center,$Y,$ThumbX,$Y,$Pen)
-		_GDIPlus_PenDispose($Pen)
-	EndIf
-	Local $Tick = _GDIPlus_BrushCreateSolid(0xFF5A5A5A)
-	_GDIPlus_GraphicsFillRect($Graphics,$Center-0.5,$Y-5,1,10,$Tick)
-	_GDIPlus_BrushDispose($Tick)
-	Local $Hole = _GDIPlus_BrushCreateSolid(0xFF000000),$Ring = _GDIPlus_PenCreate(0xFF000000+$Accent,2.5)
-	_GDIPlus_GraphicsFillEllipse($Graphics,$ThumbX-6,$Y-6,12,12,$Hole)
-	_GDIPlus_GraphicsDrawEllipse($Graphics,$ThumbX-6,$Y-6,12,12,$Ring)
-	_GDIPlus_PenDispose($Ring)
-	_GDIPlus_BrushDispose($Hole)
 EndFunc
 
 Func OpusFxKnob($Graphics,$X,$Y,$Radius,$Ratio,$Accent,$Dim)	; 270 degree arc knob with a pointer
