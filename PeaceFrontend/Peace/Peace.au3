@@ -468,7 +468,7 @@ Global $DrawPreAmp,$DrawSliders,$SliderPrevious = -1,$SliderToMove,$SliderLeft,$
 Global $CurrentSpeaker = 0,$WriteRefresh = False,$NoChange,$PreAmp,$PreAmpSlider,$Muted,$VolumeMute,$Balance,$BalanceSlider,$Bass,$BassSlider,$Treble,$TrebleSlider,$dBSlidersMax,$Quality,$dBValue,$ProgramMode,$ShowProgramMode,$VolumeShow,$Volume,$VolumeX,$VolumeY,$VolumeWidth,$VolumeHeight,$GUIIcon
 Global $OpusPresetPicker = 0,$OpusChannelPicker = 0,$OpusInputs[256],$OpusInputCount = 0
 Global $OpusBand = -1,$OpusBandTitle = 0,$OpusBandFilter = 0,$OpusBandLabels[0]
-Global $OpusMenuItems[0][2]
+Global $OpusMenuItems[0][2],$OpusMenuFrameWindow = 0
 Global $GUIAddConfiguration,$AddConfigurationShow = False,$AddConfigurations,$Configurations,$ConfigurationsForAlways,$ConfigurationsForHotkeys,$ConfigurationsForProcess,$ConfigurationsForDevice,$SelectedConfiguration,$CopySpeaker = False,$CopySpeakerSliders[1][1],$InstallConfigurations,$HideNonDeletables,$Anticlipping,$UIConfiguration[5]
 Global $Automation,$GUIAutomation = -1,$AutomationControlsPreviousTab,$AutomationButtonOff,$AutomationButtonOn,$AutomationButtonWorking,$AutomationHideMessage,$AutomationDeleteWarning,$AutomationSimpleMode,$AutomationSameConfiguration,$AutomationShowProcessID,$AutomationShowAllProcesses,$AutomationShowDeviceIDs
 Global $AutomationControls = [[-1,0,False,True,-1,False]],$AutomationTab1,$AutomationTab2,$AutomationTab3,$AutomationTab4,$AutomationTab5,$RestartedByAutomation = False,$AutomationTimer,$AutomationProcessTimer,$AutomationHelpButton,$AutomationCloseButton
@@ -28922,6 +28922,7 @@ Func OpusPopupAt($X,$Y, Const ByRef $Actions)			; dark popup menu at a screen po
 	If $Dark Then
 		$OpusMenuItems = $Actions
 		GUIRegisterMsg($WM_MEASUREITEM,"OpusMeasureMenu")
+		GUIRegisterMsg($WM_ENTERIDLE,"OpusMenuIdle")		; the menu window exists now: paint its frame dark
 	EndIf
 	Local $Item = 0
 	For $Index = 0 To UBound($Actions)-1
@@ -28933,13 +28934,54 @@ Func OpusPopupAt($X,$Y, Const ByRef $Actions)			; dark popup menu at a screen po
 		EndIf
 		$Item += 1
 	Next
-	Local $Selection = _GUICtrlMenu_TrackPopupMenu($Menu,$GUI,$X,$Y,1,1,3)
+	Local $Selection = _GUICtrlMenu_TrackPopupMenu($Menu,$GUI,$X,$Y,1,1,2)	; notifications on: WM_ENTERIDLE gives the menu window
 	_GUICtrlMenu_DestroyMenu($Menu)
 	If $Dark Then
 		GUIRegisterMsg($WM_MEASUREITEM,"")
+		GUIRegisterMsg($WM_ENTERIDLE,"")
+		$OpusMenuFrameWindow = 0
 		ReDim $OpusMenuItems[0][2]
 	EndIf
 	Return $Selection
+EndFunc
+
+Func OpusMenuIdle($Handle,$Message,$Source,$MenuWindow)	; WM_ENTERIDLE of an open menu (after every repaint): paint its frame dark
+	If $Handle <> $GUI Or $Source <> 2 Or $MenuWindow = 0 Then Return $GUI_RUNDEFMSG	; MSGF_MENU
+	Local $Window = HWnd($MenuWindow)
+	If $Window <> $OpusMenuFrameWindow Then
+		$OpusMenuFrameWindow = $Window
+		DllCall("dwmapi.dll","long","DwmSetWindowAttribute","hwnd",$Window,"dword",34,"dword*",ColorRGBtoBGR(0x333333),"dword",4)	; Windows 11 border
+	EndIf
+	OpusMenuPaintFrame($Window)
+	Return $GUI_RUNDEFMSG
+EndFunc
+
+Func OpusMenuPaintFrame($Window)
+	Local $Outer = _WinAPI_GetWindowRect($Window),$Inner = _WinAPI_GetClientRect($Window)
+	Local $Origin = DllStructCreate($tagPOINT)
+	_WinAPI_ClientToScreen($Window,$Origin)
+	Local $Width = DllStructGetData($Outer,"Right")-DllStructGetData($Outer,"Left"),$Height = DllStructGetData($Outer,"Bottom")-DllStructGetData($Outer,"Top")
+	Local $Left = DllStructGetData($Origin,"X")-DllStructGetData($Outer,"Left"),$Top = DllStructGetData($Origin,"Y")-DllStructGetData($Outer,"Top")
+	Local $Right = $Left+DllStructGetData($Inner,"Right"),$Bottom = $Top+DllStructGetData($Inner,"Bottom")
+	Local $DC = _WinAPI_GetWindowDC($Window)
+	Local $Fill = _WinAPI_CreateSolidBrush(ColorRGBtoBGR($SkinBoxColor)),$Line = _WinAPI_CreateSolidBrush(ColorRGBtoBGR(0x333333))
+	Local $Strips[4][4] = [[0,0,$Width,$Top],[0,$Bottom,$Width,$Height],[0,$Top,$Left,$Bottom],[$Right,$Top,$Width,$Bottom]]
+	For $Index = 0 To 3
+		_WinAPI_FillRect($DC,OpusRect($Strips[$Index][0],$Strips[$Index][1],$Strips[$Index][2],$Strips[$Index][3]),$Fill)
+	Next
+	_WinAPI_FrameRect($DC,OpusRect(0,0,$Width,$Height),$Line)
+	_WinAPI_DeleteObject($Line)
+	_WinAPI_DeleteObject($Fill)
+	_WinAPI_ReleaseDC($Window,$DC)
+EndFunc
+
+Func OpusRect($Left,$Top,$Right,$Bottom)
+	Local $Rect = DllStructCreate($tagRECT)
+	DllStructSetData($Rect,"Left",$Left)
+	DllStructSetData($Rect,"Top",$Top)
+	DllStructSetData($Rect,"Right",$Right)
+	DllStructSetData($Rect,"Bottom",$Bottom)
+	Return $Rect
 EndFunc
 
 Func OpusMeasureMenu($Handle,$Message,$ControlID,$Data)
