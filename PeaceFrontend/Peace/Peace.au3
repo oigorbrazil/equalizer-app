@@ -2,8 +2,8 @@
 #NoTrayIcon
 #pragma compile(ProductName, System Sound)
 #pragma compile(FileDescription, System Sound - system equalizer)
-#pragma compile(FileVersion, 1.8.0.0)
-#pragma compile(ProductVersion, 1.8.0.0)
+#pragma compile(FileVersion, 1.8.1.0)
+#pragma compile(ProductVersion, 1.8.1.0)
 #pragma compile(LegalCopyright, P.E. Verbeek)
 #Region ;**** Directives created by AutoIt3Wrapper_GUI ****
 #AutoIt3Wrapper_Icon=Images\icon.ico
@@ -13,9 +13,9 @@
 #AutoIt3Wrapper_UseX64=y
 #AutoIt3Wrapper_Res_Comment=Peter's Equalizer APO Configuration Extension (Peace), interface for Equalizer APO.
 #AutoIt3Wrapper_Res_Description=System Sound - system equalizer
-#AutoIt3Wrapper_Res_Fileversion=1.8.0.0
+#AutoIt3Wrapper_Res_Fileversion=1.8.1.0
 #AutoIt3Wrapper_Res_ProductName=System Sound
-#AutoIt3Wrapper_Res_ProductVersion=1.8.0.0
+#AutoIt3Wrapper_Res_ProductVersion=1.8.1.0
 #AutoIt3Wrapper_Res_LegalCopyright=P.E. Verbeek
 #AutoIt3Wrapper_Res_Language=1033
 #AutoIt3Wrapper_Res_File_Add=Help\Peace.chm
