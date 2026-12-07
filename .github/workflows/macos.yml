@@ -1,0 +1,47 @@
+name: Instalador macOS
+
+on:
+  push:
+    branches: [main]
+    paths: ["macOS/**", "filters/**", ".github/workflows/macos.yml"]
+  pull_request:
+    paths: ["macOS/**", "filters/**", ".github/workflows/macos.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release que recebe o .dmg (ex.: v1.8.1.0). Vazio gera só o artefato."
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testes do núcleo
+        run: |
+          xcrun clang++ -std=c++20 -O2 -Wall -Wextra \
+            macOS/CoreTests.cpp macOS/EqualizerCore.cpp filters/BiQuad.cpp \
+            -o "$RUNNER_TEMP/core-tests"
+          cd PeaceFrontend/Peace/Configurations
+          "$RUNNER_TEMP/core-tests" "Bass Boost.peace" Classic.peace Dance.peace Rock.peace Vocal.peace
+
+      - name: Gerar o .dmg
+        run: bash macOS/package.sh "$RUNNER_TEMP/out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SystemSound-macOS-universal
+          path: ${{ runner.temp }}/out/SystemSound-macOS-universal.dmg
+
+      - name: Anexar à release
+        if: github.event_name == 'release' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP/out/SystemSound-macOS-universal.dmg" --clobber --repo "$GITHUB_REPOSITORY"
