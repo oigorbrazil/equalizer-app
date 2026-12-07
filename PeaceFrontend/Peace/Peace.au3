@@ -386,7 +386,7 @@ Global $OpusUpdateSetupUrl = "",$OpusUpdatePageUrl = $OpusReleasesPage
 Const $WindowsVersion = WindowsVersionWorld(),$Pi = 3.14159265358979323846,$2Pi = 6.28318530717958647692,$SilenceSoundFile = "silence.wav",$ButtonHoverTime = 150
 Const $EqualizerAPO = "EqualizerOpus",$EngineDll = "EqualizerOpusAPO.dll",$EngineDeviceTool = "OpusDevice.exe",$CommandsFile = "opus.txt",$CommandsTempFile = @ScriptDir & "\" & "peace.tmp",$IncludeLine = "Include:",$ProgramMapText = "Program Files\EqualizerOpus\config",$FileExtension = "peace",$SetFileExtension = "peaceset",$ConfigurationEditorProgram = "Editor.exe",$GraphCurvePNG = "pglpng"
 Const $LastConfiguration = "Last Configuration",$IniFileName = "peace.ini",$IniFile = @ScriptDir & "\" & $IniFileName,$ThemeFolder = "Theme",$ThemeIniFileName = "theme.ini", $ThemeIniFile = @ScriptDir & "\" & $ThemeFolder & "\" & $ThemeIniFileName,$GraphThemeIniFileName = "graphtheme.ini", $GraphThemeIniFile = @ScriptDir & "\" & $ThemeFolder & "\" & $GraphThemeIniFileName
-Const $ConfigurationsBackupFolder = $ExistingDataName & " automatic configurations backup",$LanguageFileExtension = "plf",$LogInDocuments = True,$PeaceLog = "EqualizerOpus.log",$HelpFile = "Peace.chm",$ProgramExecutable = "SystemSound.exe",$ProgramExecutable64 = "SystemSound64.exe",$ProgramControlFile = $ExistingDataName & " runtime control.ini"
+Const $ConfigurationsBackupFolder = "System Sound\Backup automático",$LanguageFileExtension = "plf",$LogInDocuments = True,$PeaceLog = "EqualizerOpus.log",$HelpFile = "Peace.chm",$ProgramExecutable = "SystemSound.exe",$ProgramExecutable64 = "SystemSound64.exe",$ProgramControlFile = $ExistingDataName & " runtime control.ini"
 Const $DescriptionLineDelimiter = Chr(14),$CommandDelimiter = Chr(14),$CommandLineDelimiter = @TAB,$PropertyMaximum = 6,$SliderPropertyMaximum = 7
 Const $ButtonWidth = 88,$ButtonHeight = 25,$TextMax = 9150,$SlidersMinNumber = 7,$SlidersMaxNumber = 31,$dBMultiplier = 100,$RightPaneWidth = 2*$ButtonWidth+9,$WindowVolumeWidth = 300,$WindowVolumeHeight = 28
 Const $CommandsMargin = 5,$CommandsGUIMinimumWidth = $CommandsMargin+6*($ButtonWidth+$CommandsMargin)+150,$CommandsGUIMinimumHeight = 450,$PanicMutedBValue = -30
@@ -2499,7 +2499,7 @@ Func ReadSettings()											; read program settings
 	$WriteDeviceGUID = Number(IniRead($IniFile,"General","Write Device GUID","1")) = 1
 	$AllowAbove22050 = Number(IniRead($IniFile,"General","Allow above 22050","0")) = 1
 	$MaxSliderFrequency = $AllowAbove22050 ? 99999 : $MaximumSliderFrequency
-	$BackupFolder = IniRead($IniFile,"General","Backup Folder",@MyDocumentsDir & "\" & $ExistingDataName & " backup")
+	$BackupFolder = IniRead($IniFile,"General","Backup Folder",@MyDocumentsDir & "\System Sound\Backup")
 	$BackupSettings = Number(IniRead($IniFile,"General","Backup Settings","1")) = 1
 	$BackupConfigurations = Number(IniRead($IniFile,"General","Backup Configurations","1")) = 1
 	$RestoreSettings = Number(IniRead($IniFile,"General","Restore Settings","1")) = 1
@@ -20589,7 +20589,7 @@ Func Settings()													; program settings gui
 
 	; Equalizer APO's Configurator
 	$SettingY += $OffsetY
-	$Configurator = GUICtrlCreateButton("Equalizer APO's Device selector / Configurator",$OffSetX,Round($SettingY*($InputHeight+$SpaceY)),2*$ButtonLargeWidth,$ButtonSmallHeight)
+	$Configurator = GUICtrlCreateButton($Text[374],$OffSetX,Round($SettingY*($InputHeight+$SpaceY)),2*$ButtonLargeWidth,$ButtonSmallHeight)
 	If $Skin >= 1 And Not $SkinButtons Then
 		GUICtrlSetBkColor(-1,$SkinButtonBackColor)
 		GUICtrlSetColor(-1,$SkinButtonTextColor)
@@ -21354,7 +21354,7 @@ Func Settings()													; program settings gui
 					Case $ShowCommandFile
 						ShellExecute(FileAddPath($CommandsFile,$ConfigPath))
 					Case $BackupFolderButton
-						$Folder = FileSelectFolder("Select a backup folder",$BackupFolder,0,$BackupFolder,$GUISettings)
+						$Folder = FileSelectFolder($Text[1455],$BackupFolder,0,$BackupFolder,$GUISettings)
 						If Not StringEmpty($Folder) Then
 							$BackupFolder = $Folder
 							GUICtrlSetData($BackupFolderLabel,$BackupFolder)
