@@ -91,11 +91,24 @@ if ($changedFiles.Count -gt 0 -and (Test-Path -LiteralPath "$Target\$dll")) {
 	& $replaceFiles
 }
 
+# The engine reads config files as plain UTF-8: a byte order mark would glue
+# itself to the first command ("Include") and silently disable the equalizer.
+# Set-Content -Encoding utf8 writes that mark on Windows PowerShell 5.1.
+$utf8 = New-Object System.Text.UTF8Encoding($false)
 $config = "$Target\config\config.txt"
 if (-not (Test-Path $config)) {
-	Set-Content $config "Include: opus.txt" -Encoding utf8
+	[IO.File]::WriteAllText($config, "Include: opus.txt`r`n", $utf8)
 }
-if (-not (Test-Path "$Target\config\opus.txt")) { Set-Content "$Target\config\opus.txt" "Preamp: 0 dB" -Encoding utf8 }
+if (-not (Test-Path "$Target\config\opus.txt")) { [IO.File]::WriteAllText("$Target\config\opus.txt", "Preamp: 0 dB`r`n", $utf8) }
+# repair files written with a byte order mark by earlier versions of this script
+foreach ($file in $config, "$Target\config\opus.txt") {
+	$bytes = [IO.File]::ReadAllBytes($file)
+	if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+		$rest = New-Object byte[] ($bytes.Length - 3)
+		[Array]::Copy($bytes, 3, $rest, 0, $rest.Length)
+		[IO.File]::WriteAllBytes($file, $rest)
+	}
+}
 # the interface runs without elevation and writes its filters here
 & icacls.exe "$Target\config" /grant "*S-1-5-32-545:(OI)(CI)M" /T /Q | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "falha ao configurar a permissao para editar os filtros" }
