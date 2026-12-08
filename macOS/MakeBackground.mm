@@ -8,6 +8,7 @@
 #import <AppKit/AppKit.h>
 
 #include <cstdio>
+#include <initializer_list>
 
 namespace {
 const CGFloat width = 600, height = 422;

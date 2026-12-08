@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 
 namespace {
 NSColor* gray(unsigned value, CGFloat alpha = 1)
