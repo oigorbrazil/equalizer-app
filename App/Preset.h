@@ -58,6 +58,12 @@ namespace ss
 	std::string engineText(const Preset& preset, const std::wstring& device, bool on);
 	// Combined response in dB at `frequencies`, computed exactly as the engine does.
 	std::vector<double> response(const Preset& preset, const std::vector<double>& frequencies, double sampleRate = 48000.0);
+	// Small picture of a filter type: its response from 20 Hz to 20 kHz at 40 points, each 0 (top, +12 dB)
+	// to 1 (bottom, -18 dB); `shapeZero` is where 0 dB lies. The all-pass filter, flat in level, shows its phase.
+	constexpr float shapeZero = 0.4f;
+	const std::vector<float>& filterShape(int type);
+	// Mark that tells similar pictures apart ("BW", "LR", "dB", "Q", "φ"), or "".
+	const wchar_t* filterBadge(int type);
 	// Response of one band alone (for highlighting it).
 	std::vector<double> bandResponse(const Band& band, const std::vector<double>& frequencies, double sampleRate = 48000.0);
 }

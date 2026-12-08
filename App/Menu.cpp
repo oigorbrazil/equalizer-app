@@ -1,5 +1,6 @@
 #include "Menu.h"
 #include "Canvas.h"
+#include "Widgets.h"
 
 #include <dwmapi.h>
 
@@ -57,7 +58,13 @@ namespace ss
 				if (item.checked)
 					c.fillCircle(box.left + 14, (box.top + box.bottom) / 2, 3.5f, accent);
 				const uint32_t ink = item.enabled ? color::text : color::faint;
-				c.text(item.text, D2D1::RectF(box.left + 28, box.top, box.right - 10, box.bottom), 13, ink);
+				float textLeft = box.left + 28;
+				if (!item.shape.empty()) {
+					drawShape(c, D2D1::RectF(box.left + 26, box.top + 3, box.left + 72, box.bottom - 3), item.shape, item.shapeZero, accent,
+						item.enabled ? 1.0f : 0.4f, item.shapeBadge);
+					textLeft += 56;
+				}
+				c.text(item.text, D2D1::RectF(textLeft, box.top, box.right - 10, box.bottom), 13, ink);
 				if (!item.detail.empty())
 					c.text(item.detail, D2D1::RectF(box.left + 28, box.top, box.right - 12, box.bottom), 12, color::muted, Align::Right);
 			}
@@ -170,7 +177,7 @@ namespace ss
 		const float scale = static_cast<float>(GetDpiForWindow(window)) / 96.0f;
 		float width = minWidth;
 		for (const auto& item : items) {
-			const float wanted = state.canvas.textWidth(item.text, 13) + (item.detail.empty() ? 0 : state.canvas.textWidth(item.detail, 12) + 24) + 48;
+			const float wanted = state.canvas.textWidth(item.text, 13) + (item.detail.empty() ? 0 : state.canvas.textWidth(item.detail, 12) + 24) + 48 + (item.shape.empty() ? 0 : 56);
 			width = std::max(width, wanted);
 		}
 		width = std::min(width, 420.0f);

@@ -433,6 +433,59 @@ namespace ss
 		return sum(designed(engineFilters(preset), sampleRate), frequencies, sampleRate);
 	}
 
+	const wchar_t* filterBadge(int type)
+	{
+		switch (type) {
+		case 7:
+			return L"φ";
+		case 8:
+		case 9:
+			return L"dB";
+		case 10:
+		case 11:
+			return L"BW";
+		case 12:
+		case 13:
+			return L"LR";
+		case 14:
+		case 15:
+			return L"QC";
+		case 16:
+		case 17:
+			return L"Q";
+		default:
+			return L"";
+		}
+	}
+
+	const std::vector<float>& filterShape(int type)
+	{
+		static std::vector<float> shapes[filterTypeCount];
+		type = std::clamp(type, 0, filterTypeCount - 1);
+		auto& shape = shapes[type];
+		if (!shape.empty())
+			return shape;
+		constexpr int points = 40;
+		std::vector<double> frequencies;
+		for (int i = 0; i < points; ++i)
+			frequencies.push_back(20.0 * std::pow(1000.0, i / double(points - 1)));
+		if (type == 7) {		// all-pass: the phase turns from 0 to -360 degrees around the frequency
+			for (int i = 0; i < points; ++i)
+				shape.push_back(static_cast<float>(shapeZero + 0.42 * (1 + std::tanh((i - (points - 1) / 2.0) / 4.5)) / 2 - 0.05));
+			return shape;
+		}
+		// a typical band of each type, centered at 1 kHz
+		static const double qualities[filterTypeCount] = {1.2, 0.71, 0.71, 2.0, 0.71, 0.71, 1.4, 0.71, 12, 12, 4, 4, 4, 4, 0.71, 0.71, 0.71, 0.71};
+		Band band;
+		band.frequency = 1000;
+		band.type = type;
+		band.gain = filterTypes[type].gain ? 10.0 : 0.0;
+		band.quality = qualities[type];
+		for (double db : bandResponse(band, frequencies))
+			shape.push_back(static_cast<float>((12.0 - std::clamp(db, -18.0, 12.0)) / 30.0));
+		return shape;
+	}
+
 	std::vector<double> bandResponse(const Band& band, const std::vector<double>& frequencies, double sampleRate)
 	{
 		Preset single;

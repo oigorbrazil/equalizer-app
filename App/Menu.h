@@ -12,6 +12,9 @@ namespace ss
 		bool checked = false;
 		bool enabled = true;
 		std::wstring detail;        // grey text on the right
+		std::vector<float> shape;   // small picture on the left (filterShape), drawn in the accent color
+		float shapeZero = 0.4f;
+		std::wstring shapeBadge;
 	};
 
 	// Shows the menu with its top-left corner at a screen point (pixels), or above `avoidTop`

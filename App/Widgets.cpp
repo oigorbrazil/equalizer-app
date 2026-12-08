@@ -153,6 +153,28 @@ namespace ss
 			c.fillCircle(x + i * 5.5f, y, 1.7f, rgb);
 	}
 
+	void drawShape(Canvas& c, D2D1_RECT_F r, const std::vector<float>& shape, float zero, uint32_t rgb, float alpha, const std::wstring& badge)
+	{
+		if (shape.size() < 2)
+			return;
+		c.fillRound(r, 4, color::window, alpha);		// dark tile: the curve stands out on any background
+		const auto in = D2D1::RectF(r.left + 3, r.top + 3, r.right - 3, r.bottom - 3);
+		const float width = in.right - in.left, height = in.bottom - in.top, baseline = in.top + zero * height;
+		c.line(in.left, baseline, in.right, baseline, color::faint, 1, 0.7f * alpha);
+		std::vector<D2D1_POINT_2F> points;
+		for (size_t i = 0; i < shape.size(); ++i)
+			points.push_back(D2D1::Point2F(in.left + width * i / (shape.size() - 1), in.top + shape[i] * height));
+		c.area(points, baseline, rgb, 0.22f * alpha);
+		c.polyline(points, rgb, 1.6f, alpha);
+		if (!badge.empty()) {
+			// in the free top corner: on the left when the right end of the curve is raised
+			const float size = std::max(7.5f, (r.bottom - r.top) * 0.38f);
+			const bool left = shape.back() < zero - 0.05f;
+			const auto box = D2D1::RectF(r.left + 3, r.top + 1, r.right - 3, r.top + size + 4);
+			c.text(badge, box, size, color::muted, left ? Align::Left : Align::Right, DWRITE_FONT_WEIGHT_SEMI_BOLD, alpha);
+		}
+	}
+
 	POINT below(HWND window, const D2D1_RECT_F& r, float scale)
 	{
 		POINT point{static_cast<LONG>(r.left * scale), static_cast<LONG>((r.bottom + 4) * scale)};

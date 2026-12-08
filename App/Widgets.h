@@ -22,6 +22,9 @@ namespace ss
 	void drawPower(Canvas& c, float x, float y, float radius, uint32_t rgb);
 	void drawDots(Canvas& c, D2D1_RECT_F r, uint32_t rgb);
 
+	// Picture of a filter type (see filterShape) inside a rectangle.
+	void drawShape(Canvas& c, D2D1_RECT_F r, const std::vector<float>& shape, float zero, uint32_t rgb, float alpha = 1.0f, const std::wstring& badge = L"");
+
 	// Screen point (pixels) under a DIP rectangle of a window: where a menu opens.
 	POINT below(HWND window, const D2D1_RECT_F& r, float scale);
 	int topOf(HWND window, const D2D1_RECT_F& r, float scale);

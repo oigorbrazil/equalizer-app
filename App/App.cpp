@@ -21,7 +21,7 @@ namespace ss
 		constexpr float W = 1040, H = 660;
 		constexpr float captionHeight = 52, captionGap = 260;
 		constexpr UINT_PTR timerFrame = 1, timerEngine = 2, timerState = 3, timerDevices = 4;
-		constexpr float labelColumn = 64, column = 78, addColumn = 46, headerHeight = 30, rowHeight = 34;
+		constexpr float labelColumn = 64, column = 90, addColumn = 46, headerHeight = 30, rowHeight = 34;
 		constexpr float tableHeight = headerHeight + 4 * rowHeight + 16;
 		constexpr int preampRow = 9;
 		const D2D1_RECT_F presetBox = rect(20, 64, 260, 36), saveButton = rect(288, 64, 86, 36), moreButton = rect(382, 64, 36, 36),
@@ -30,10 +30,10 @@ namespace ss
 		enum Kind { None, Close, Minimize, Gear, Power, PresetBox, Save, More, Preamp, Target, BannerAction, Cell, AddColumn, Header, RemoveBand };
 
 		const wchar_t* const shortNames[18][2] = {
-			{L"Pico", L"Peak"}, {L"Passa-baixa", L"Low-pass"}, {L"Passa-alta", L"High-pass"}, {L"Passa-banda", L"Band-pass"},
-			{L"Grave", L"Low shelf"}, {L"Agudo", L"High shelf"}, {L"Rejeita", L"Notch"}, {L"Passa-tudo", L"All-pass"},
-			{L"Grave dB", L"Low dB"}, {L"Agudo dB", L"High dB"}, {L"PB Butter.", L"BW LP"}, {L"PA Butter.", L"BW HP"},
-			{L"PB L-R", L"LR LP"}, {L"PA L-R", L"LR HP"}, {L"Grave canto", L"Low corner"}, {L"Agudo canto", L"High corner"},
+			{L"Pico", L"Peak"}, {L"P-baixa", L"Low-pass"}, {L"P-alta", L"High-pass"}, {L"P-banda", L"Band"},
+			{L"Grave", L"Low"}, {L"Agudo", L"High"}, {L"Rejeita", L"Notch"}, {L"P-tudo", L"All-pass"},
+			{L"Grave", L"Low dB"}, {L"Agudo", L"High dB"}, {L"BW PB", L"BW LP"}, {L"BW PA", L"BW HP"},
+			{L"LR PB", L"LR LP"}, {L"LR PA", L"LR HP"}, {L"Grave", L"Low"}, {L"Agudo", L"High"},
 			{L"Grave Q", L"Low Q"}, {L"Agudo Q", L"High Q"}};
 
 		App* instance = nullptr;
@@ -1182,10 +1182,14 @@ namespace ss
 					value = shortNames[band.type][portuguese ? 0 : 1];
 					break;
 				}
-				c.text(value, D2D1::RectF(cell.left + 4, cell.top, cell.right - (row == 3 ? 14.0f : 4.0f), cell.bottom), row == 3 ? 12.0f : 13.0f,
-					usable ? dim : color::faint, row == 3 ? Align::Left : Align::Center);
-				if (row == 3)
-					drawChevron(c, cell.right - 8, (cell.top + cell.bottom) / 2, color::faint, 3.5f);
+				if (row == 3) {
+					// picture of the filter and its short name
+					drawShape(c, D2D1::RectF(cell.left + 3, cell.top + 2, cell.left + 33, cell.bottom - 2), filterShape(band.type), shapeZero,
+						band.enabled ? accent : color::faint, 1.0f, filterBadge(band.type));
+					c.text(value, D2D1::RectF(cell.left + 37, cell.top, cell.right - 2, cell.bottom), 12, dim);
+				} else {
+					c.text(value, D2D1::RectF(cell.left + 4, cell.top, cell.right - 4, cell.bottom), 13, usable ? dim : color::faint, Align::Center);
+				}
 				if (usable)
 					hits.push_back({cell, Cell, i, row});
 			}
@@ -1332,6 +1336,9 @@ namespace ss
 			item.id = 1 + type;
 			item.text = filterName(type);
 			item.checked = preset.bands[band].type == type;
+			item.shape = filterShape(type);
+			item.shapeZero = shapeZero;
+			item.shapeBadge = filterBadge(type);
 			items.push_back(item);
 		}
 		const float s = canvas.scale();
