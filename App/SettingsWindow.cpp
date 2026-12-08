@@ -3,7 +3,7 @@
 #include "Menu.h"
 #include "Widgets.h"
 
-#include <commdlg.h>
+#include "Dialog.h"
 
 namespace ss
 {
@@ -258,14 +258,9 @@ namespace ss
 
 		void customColor(State& s)
 		{
-			static COLORREF custom[16] = {};
-			CHOOSECOLORW dialog{sizeof(dialog)};
-			dialog.hwndOwner = s.canvas.window();
-			dialog.rgbResult = RGB((accent >> 16) & 0xFF, (accent >> 8) & 0xFF, accent & 0xFF);
-			dialog.lpCustColors = custom;
-			dialog.Flags = CC_FULLOPEN | CC_RGBINIT;
-			if (ChooseColorW(&dialog))
-				s.app->applyAccent((GetRValue(dialog.rgbResult) << 16) | (GetGValue(dialog.rgbResult) << 8) | GetBValue(dialog.rgbResult));
+			uint32_t chosen = accent;
+			if (pickColor(s.canvas.window(), chosen))
+				s.app->applyAccent(chosen);
 		}
 
 		void click(State& s, const Hit& hit)
