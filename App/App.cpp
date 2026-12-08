@@ -104,6 +104,56 @@ namespace ss
 			return std::wstring(path, length);
 		}
 
+		// full, long form of a path (no 8.3 names, no trailing backslash), for comparing
+		std::wstring normalPath(const std::wstring& path)
+		{
+			wchar_t buffer[MAX_PATH * 2];
+			std::wstring result = path;
+			DWORD length = GetFullPathNameW(path.c_str(), MAX_PATH * 2, buffer, nullptr);
+			if (length > 0 && length < MAX_PATH * 2)
+				result.assign(buffer, length);
+			length = GetLongPathNameW(result.c_str(), buffer, MAX_PATH * 2);
+			if (length > 0 && length < MAX_PATH * 2)
+				result.assign(buffer, length);
+			while (result.size() > 3 && result.back() == L'\\')
+				result.pop_back();
+			return result;
+		}
+
+		bool samePath(const std::wstring& a, const std::wstring& b)
+		{
+			return !a.empty() && !b.empty() && _wcsicmp(normalPath(a).c_str(), normalPath(b).c_str()) == 0;
+		}
+
+		// the program a shortcut opens; empty when it can't be read
+		std::wstring shortcutTarget(const std::wstring& link)
+		{
+			std::wstring result;
+			IShellLinkW* shell = nullptr;
+			if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shell))))
+				return result;
+			IPersistFile* file = nullptr;
+			if (SUCCEEDED(shell->QueryInterface(IID_PPV_ARGS(&file)))) {
+				wchar_t path[MAX_PATH * 2] = L"";
+				if (SUCCEEDED(file->Load(link.c_str(), STGM_READ)) && SUCCEEDED(shell->GetPath(path, MAX_PATH * 2, nullptr, SLGP_RAWPATH)))
+					result = path;
+				file->Release();
+			}
+			shell->Release();
+			return result;
+		}
+
+		// this copy is the one the installer put in place (and not a portable or test copy)
+		bool installedCopy()
+		{
+			wchar_t location[MAX_PATH * 2] = L"";
+			DWORD size = sizeof(location);
+			if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SystemSound", L"InstallLocation",
+					RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, location, &size) != ERROR_SUCCESS)
+				return false;
+			return samePath(location, exeFolder());
+		}
+
 		bool validName(const std::wstring& name)
 		{
 			if (name.empty() || name.size() > 120 || name == stateName)
@@ -384,8 +434,9 @@ namespace ss
 
 	bool App::startupEnabled() const
 	{
+		// on only when the shortcut opens this very copy
 		const auto link = startupLink();
-		return !link.empty() && fileExists(link);
+		return !link.empty() && fileExists(link) && samePath(shortcutTarget(link), exePath());
 	}
 
 	void App::setStartup(bool on)
@@ -2183,8 +2234,15 @@ namespace ss
 		const bool freshInstall = !fileExists(folder + L"\\SystemSound.ini") && !fileExists(folder + L"\\peace.ini");
 		settings.load();
 		accent = settings.accent;
-		if (freshInstall && !startupEnabled())
+		const std::wstring link = startupLink();
+		if (!link.empty() && fileExists(link)) {
+			// a shortcut to a copy that was moved or deleted, or to another copy in place of the installed one: point it here
+			const std::wstring target = shortcutTarget(link);
+			if (!samePath(target, exePath()) && (target.empty() || !fileExists(target) || installedCopy()))
+				setStartup(true);
+		} else if (freshInstall && installedCopy()) {
 			setStartup(true);		// the installer promises it; the user can turn it off in the settings
+		}
 		enginePath = engineFolder();
 
 		refreshPresetNames();
