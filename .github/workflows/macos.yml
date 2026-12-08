@@ -53,8 +53,8 @@ jobs:
           mkdir -p "$shots"
           defaults write org.systemsound.app AutomaticUpdates -bool false
           defaults write org.systemsound.app StartupInitialized -bool true
-          defaults write org.systemsound.app LastPeacePreset "$(cat Presets/Rock.peace)"
-          defaults write org.systemsound.app LastPresetName Rock
+          defaults write org.systemsound.app LastPeacePreset -string "$(cat Presets/Rock.peace)"
+          defaults write org.systemsound.app LastPresetName -string Rock
           shoot() {
             open -n "$app" --args "$@"
             sleep 6
