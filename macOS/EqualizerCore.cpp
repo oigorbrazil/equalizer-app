@@ -266,6 +266,16 @@ std::vector<double> responseCurve(const Preset& preset, double sampleRate, int p
     return result;
 }
 
+std::vector<double> responseAt(const Preset& preset, double sampleRate, const std::vector<double>& frequencies)
+{
+    const auto filters = presetFilters(preset, sampleRate);
+    std::vector<double> result;
+    result.reserve(frequencies.size());
+    for (const double frequency : frequencies)
+        result.push_back(frequency > 0 && frequency < sampleRate * 0.5 ? 20 * std::log10(gainAt(filters, frequency, sampleRate)) : 0);
+    return result;
+}
+
 void Equalizer::configure(const Preset& preset, double sampleRate)
 {
     // A single UI writer publishes a complete set of coefficients at a time.

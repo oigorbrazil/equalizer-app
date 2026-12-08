@@ -38,6 +38,8 @@ std::string writePeacePreset(const Preset& preset);
 // Combined gain in dB of the bands and the shelves at `points` frequencies spaced
 // logarithmically from 20 Hz to 20 kHz (the preamp and the balance are left out).
 std::vector<double> responseCurve(const Preset& preset, double sampleRate, int points);
+// The same combined gain in dB at the given frequencies.
+std::vector<double> responseAt(const Preset& preset, double sampleRate, const std::vector<double>& frequencies);
 
 struct Frame {
     float left = 0;
