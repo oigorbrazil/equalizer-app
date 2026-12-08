@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release que recebe o instalador (ex.: v2.0.0.0). Vazio gera só o artefato."
+        description: "Release que recebe o instalador (ex.: v2.0.1.0). Vazio gera só o artefato."
         required: false
 
 permissions:
