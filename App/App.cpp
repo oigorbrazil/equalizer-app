@@ -24,6 +24,7 @@ namespace ss
 		constexpr float labelColumn = 64, column = 90, addColumn = 46, headerHeight = 30, rowHeight = 34;
 		constexpr float tableHeight = headerHeight + 4 * rowHeight + 16;
 		constexpr int preampRow = 9;
+		constexpr double lowestShown = 10.0, highestShown = 22000.0;	// the graph covers every frequency a band can have
 		const D2D1_RECT_F presetBox = rect(20, 64, 260, 36), saveButton = rect(288, 64, 86, 36), moreButton = rect(382, 64, 36, 36),
 			preampBox = rect(426, 64, 156, 36), targetBox = rect(W - 20 - 300, 64, 300, 36);
 
@@ -185,9 +186,13 @@ namespace ss
 	{
 		if (curveFrequencies.empty()) {
 			for (int i = 0; i < 260; ++i)
-				curveFrequencies.push_back(20.0 * std::pow(1000.0, i / 259.0));
+				curveFrequencies.push_back(lowestShown * std::pow(highestShown / lowestShown, i / 259.0));
 		}
 		curve = response(preset, curveFrequencies);	// the equalizer alone; the preamp is shown apart
+		std::vector<double> bandFrequencies;
+		for (const auto& band : preset.bands)
+			bandFrequencies.push_back(band.frequency);
+		nodeLevels = bandFrequencies.empty() ? std::vector<double>{} : response(preset, bandFrequencies);
 		if (selected >= 0 && selected < static_cast<int>(preset.bands.size()) && preset.bands[selected].enabled)
 			selectedCurve = bandResponse(preset.bands[selected], curveFrequencies);
 		else
@@ -802,13 +807,13 @@ namespace ss
 	float App::xOf(double frequency) const
 	{
 		const auto p = plotArea();
-		return p.left + static_cast<float>(std::log(frequency / 20.0) / std::log(1000.0)) * (p.right - p.left);
+		return p.left + static_cast<float>(std::log(frequency / lowestShown) / std::log(highestShown / lowestShown)) * (p.right - p.left);
 	}
 
 	double App::frequencyAt(float x) const
 	{
 		const auto p = plotArea();
-		return 20.0 * std::pow(1000.0, (x - p.left) / (p.right - p.left));
+		return lowestShown * std::pow(highestShown / lowestShown, (x - p.left) / (p.right - p.left));
 	}
 
 	float App::yOf(double db) const
@@ -825,11 +830,32 @@ namespace ss
 
 	D2D1_POINT_2F App::nodePoint(int band) const
 	{
+		// every point sits on the curve, at its band's frequency
 		const auto p = plotArea();
 		const Band& b = preset.bands[band];
-		const float x = std::clamp(xOf(b.frequency), p.left, p.right);
-		const float y = filterTypes[b.type].gain ? std::clamp(yOf(b.gain), p.top, p.bottom) : yOf(0);
-		return D2D1::Point2F(x, y);
+		const double level = band < static_cast<int>(nodeLevels.size()) ? nodeLevels[band] : 0.0;
+		return D2D1::Point2F(std::clamp(xOf(b.frequency), p.left, p.right), std::clamp(yOf(level), p.top, p.bottom));
+	}
+
+	double App::levelAt(double frequency, int without) const
+	{
+		Preset others = preset;
+		if (without >= 0 && without < static_cast<int>(others.bands.size()))
+			others.bands.erase(others.bands.begin() + without);
+		return others.bands.empty() ? 0.0 : response(others, {frequency})[0];
+	}
+
+	double App::gainFor(int band, double level) const
+	{
+		// what this band must add at its frequency, divided by how much of its gain shows there
+		// (all of it for a peak, about half for a shelf)
+		Band probe = preset.bands[band];
+		probe.gain = 10;
+		probe.enabled = true;
+		const double share = bandResponse(probe, {probe.frequency})[0] / 10;
+		const double needed = level - levelAt(probe.frequency, band);
+		const double gain = std::abs(share) > 0.1 ? needed / share : needed;
+		return std::round(std::clamp(gain, -gainLimit, gainLimit) * 10) / 10;
 	}
 
 	int App::nodeAt(float x, float y) const
@@ -1024,7 +1050,7 @@ namespace ss
 		for (double decade = 10; decade <= 10000; decade *= 10) {
 			for (int digit = 1; digit <= 9; ++digit) {
 				const double f = decade * digit;
-				if (f < 20 || f > 20000)
+				if (f < lowestShown || f > highestShown)
 					continue;
 				const bool major = digit == 1 || digit == 2 || digit == 5;
 				const float x = xOf(f);
@@ -1033,9 +1059,6 @@ namespace ss
 					c.text(f >= 1000 ? formatNumber(f / 1000, 0) + L"k" : formatNumber(f, 0), rect(x - 24, p.bottom + 6, 48, 18), 11, color::faint, Align::Center);
 			}
 		}
-		const float x20k = xOf(20000);
-		c.line(x20k, p.top, x20k, p.bottom, color::line, 1, 0.9f);
-		c.text(L"20k", rect(x20k - 24, p.bottom + 6, 48, 18), 11, color::faint, Align::Center);
 
 		// level grid
 		const int step = range <= 18 ? 6 : (range == 24 ? 12 : 10);
@@ -1081,7 +1104,7 @@ namespace ss
 			const Band& band = preset.bands[i];
 			const auto point = nodePoint(i);
 			const bool hot = hoverNode == i || dragBand == i;
-			const float radius = (i == selected ? 11.0f : 10.0f) + (hot ? 1.0f : 0.0f);
+			const float radius = (i == selected ? 9.5f : 8.5f) + (hot ? 1.0f : 0.0f);
 			uint32_t fill = color::window, edge = ink, label = color::text;
 			if (!band.enabled) {
 				edge = color::faint;
@@ -1092,7 +1115,7 @@ namespace ss
 			}
 			c.fillCircle(point.x, point.y, radius, fill);
 			c.strokeCircle(point.x, point.y, radius, edge, 1.8f);
-			c.text(std::to_wstring(i + 1), rect(point.x - 14, point.y - 10, 28, 20), 11, label, Align::Center, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+			c.text(std::to_wstring(i + 1), rect(point.x - 14, point.y - 10, 28, 20), 10, label, Align::Center, DWRITE_FONT_WEIGHT_SEMI_BOLD);
 		}
 
 		// reading of the band under the pointer
@@ -1659,8 +1682,8 @@ namespace ss
 				dragGainOnly = (wParam & MK_SHIFT) != 0;
 				if (!dragGainOnly)
 					band.frequency = roundFrequency(frequencyAt(std::clamp(x, p.left, p.right)));
-				if (filterTypes[band.type].gain)
-					band.gain = std::round(dbAt(std::clamp(y, p.top, p.bottom)) * 10) / 10;
+				if (filterTypes[band.type].gain && band.enabled)
+					band.gain = gainFor(dragBand, dbAt(std::clamp(y, p.top, p.bottom)));
 				changed();
 				return 0;
 			}
@@ -1746,7 +1769,8 @@ namespace ss
 				changed();
 				updateRange();
 			} else {
-				addBand(frequencyAt(x), dbAt(y));
+				const double frequency = frequencyAt(x);
+				addBand(frequency, dbAt(y) - levelAt(frequency));	// the new point lands where the click was
 				updateRange();
 			}
 			return 0;

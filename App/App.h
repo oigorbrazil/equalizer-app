@@ -138,6 +138,9 @@ namespace ss
 		float range = 12;                      // dB shown above and below 0
 		float tableScroll = 0;
 		std::vector<double> curveFrequencies, curve, selectedCurve;
+		std::vector<double> nodeLevels;        // level of the curve at each band's frequency (where its point sits)
+		double levelAt(double frequency, int without = -1) const;	// the curve at a frequency, optionally without one band
+		double gainFor(int band, double level) const;				// gain that puts the band's point at this level
 		std::array<float, Spectrum::bandCount> shown{};
 		HWND edit = nullptr;
 		int editBand = -1, editRow = -1;       // editBand -1 with editRow 9: the preamp
