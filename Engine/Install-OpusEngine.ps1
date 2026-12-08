@@ -46,10 +46,10 @@ function Invoke-WithAudioStopped([scriptblock]$Action) {
 	}
 }
 
-function Test-EngineRegistration([string]$ValueName, [string]$Key = $regKey) {
+function Test-EngineRegistration([string]$ValueName, [string]$KeyName = $regKey) {
 	$root = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
 	try {
-		$key = $root.OpenSubKey($Key)
+		$key = $root.OpenSubKey($KeyName)
 		if ($null -eq $key) { return $false }
 		try {
 			return (-not $ValueName) -or ($key.GetValueNames() -contains $ValueName)
@@ -95,7 +95,7 @@ function Remove-LegacyEngine([string]$Folder) {
 		$entry = Get-ItemProperty -LiteralPath "HKLM:\$uninstallEntry" -ErrorAction SilentlyContinue
 		if ($entry -and ([string]$entry.InstallLocation).TrimEnd('\') -eq $Folder) { & reg.exe delete "HKLM\$uninstallEntry" /f /reg:64 | Out-Null }
 	}
-	if (Test-EngineRegistration -Key $legacyKey) {
+	if (Test-EngineRegistration -KeyName $legacyKey) {
 		& reg.exe delete $legacyPath /f /reg:64 | Out-Null
 		if ($LASTEXITCODE -ne 0) { throw "falha ao remover $legacyPath" }
 	}
@@ -122,7 +122,7 @@ foreach ($f in $files) { if (-not (Test-Path -LiteralPath "$Source\$f" -PathType
 
 New-Item -ItemType Directory -Force "$Target\config" | Out-Null
 $legacyFolder = Get-LegacyFolder
-$legacy = Test-EngineRegistration -Key $legacyKey
+$legacy = Test-EngineRegistration -KeyName $legacyKey
 if ($legacy -and -not (Test-EngineRegistration)) {
 	# devices with the engine on and the effects they had before it
 	& reg.exe copy $legacyPath $regPath /s /f /reg:64 | Out-Null
