@@ -11,6 +11,10 @@ Para gerar o instalador em um Mac, abra o Terminal na raiz do repositório e exe
 O resultado fica em macOS/build/SystemSound-macOS-universal.dmg. Abra a
 imagem e arraste o System Sound para Aplicativos.
 
+A janela do instalador (fundo com a seta, posição dos ícones e ícone do volume)
+é montada pelo dmgbuild, que o package.sh instala com o pip em um ambiente
+temporário. Sem internet, o .dmg sai com a janela simples do Finder.
+
 Para compilar somente o aplicativo, execute
 
     bash macOS/build.sh
@@ -42,6 +46,11 @@ permissão mais tarde, abra Ajustes do Sistema, Privacidade e Segurança,
 Gravação de Tela e Áudio do Sistema. O Opus encaminha o áudio processado para
 a saída padrão. Ao desligar o equalizador ou sair, o Core Audio retoma a
 reprodução direta.
+
+Fechar a janela não desliga o equalizador: o System Sound continua na
+barra de menus, com o ícone das três barras. Por ele, ou pelo Dock, você
+abre a janela, liga e desliga o equalizador e troca de preset. Para sair
+de vez, use Encerrar o System Sound (Cmd-Q).
 
 A janela é igual à do Windows: a linha de presets (Salvar, menu …,
 pré-amplificador, Faixas ou Curva e saída), o gráfico e a tabela de

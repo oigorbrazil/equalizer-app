@@ -109,7 +109,7 @@ bool inside(NSRect r, NSPoint p)
 - (void)drawGeneral:(CGFloat)top
 {
     CGFloat y = top;
-    [self toggleRow:y title:@"Iniciar com o Mac" detail:@"Abre o System Sound ao entrar na sua conta." on:[self.delegate settingsStartup] kind:Startup];
+    [self toggleRow:y title:@"Iniciar com o Mac" detail:@"Abre escondido na barra de menus ao entrar na sua conta." on:[self.delegate settingsStartup] kind:Startup];
     y += 64;
     [self toggleRow:y title:@"Procurar atualizações" detail:@"Consulta o GitHub uma vez por dia." on:[self.delegate settingsUpdates] kind:Updates];
     y += 64;
