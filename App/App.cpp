@@ -1224,33 +1224,67 @@ namespace ss
 			return;
 		}
 
-		// level of what plays now at a frequency (the spectrum is measured from 25 Hz to 18 kHz)
+		// the selected and hovered columns
+		for (int i = 0; i < count; ++i) {
+			const auto slot = slotRect(i);
+			if (i == selected || hoverNode == i || dragBand == i)
+				c.fillRound(D2D1::RectF(slot.left + 2, slot.top - 8, slot.right - 2, slot.bottom + 8), 7, color::raised, i == selected ? 0.9f : 0.5f);
+		}
+
+		// what plays now, laid out under the columns: each column shows the sound at its band's frequency
 		const bool sound = IsWindowVisible(hwnd) && std::any_of(shown.begin(), shown.end(), [](float v) { return v > 0.01f; });
-		const auto playing = [&](double f) {
-			const double position = std::log(f / Spectrum::lowest) / std::log(Spectrum::highest / Spectrum::lowest) * (Spectrum::bandCount - 1);
-			if (position <= 0)
-				return shown.front();
-			if (position >= Spectrum::bandCount - 1)
-				return shown.back();
-			const int below = static_cast<int>(position);
-			const float t = static_cast<float>(position - below);
-			return shown[static_cast<size_t>(below)] * (1 - t) + shown[static_cast<size_t>(below) + 1] * t;
-		};
+		if (sound) {
+			const auto fade = [](double t) { t = std::clamp(t, 0.0, 1.0); return static_cast<float>(t * t * (3 - 2 * t)); };
+			const double first = Spectrum::centerOf(0), last = Spectrum::centerOf(Spectrum::bandCount - 1);
+			// measured from 25 Hz to 18 kHz; beyond that the level fades smoothly to the ends of the scale
+			const auto playing = [&](double f) -> float {
+				if (f <= first)
+					return f <= lowestShown ? 0.0f : shown.front() * fade(std::log(f / lowestShown) / std::log(first / lowestShown));
+				if (f >= last)
+					return f >= highestShown ? 0.0f : shown.back() * fade(std::log(highestShown / f) / std::log(highestShown / last));
+				const double position = std::log(f / first) / std::log(last / first) * (Spectrum::bandCount - 1);
+				const int below = std::min(static_cast<int>(position), Spectrum::bandCount - 2);
+				const float t = static_cast<float>(position - below);
+				return shown[static_cast<size_t>(below)] * (1 - t) + shown[static_cast<size_t>(below) + 1] * t;
+			};
+			// frequency under a point of the graph: log steps from one column to the next, carried on past the ends
+			std::vector<float> centers;
+			for (int i = 0; i < count; ++i) {
+				const auto slot = slotRect(i);
+				centers.push_back((slot.left + slot.right) / 2);
+			}
+			const float slotWidth = slotRect(0).right - slotRect(0).left;
+			const auto logOf = [&](int i) { return std::log(std::clamp(preset.bands[static_cast<size_t>(i)].frequency, lowestShown, highestShown)); };
+			const auto frequencyUnder = [&](float x) {
+				if (count == 1)
+					return std::exp(logOf(0) + (x - centers[0]) / slotWidth * std::log(2.0));
+				int i = 0;
+				if (x >= centers.back())
+					i = count - 2;
+				else
+					while (i + 2 < count && x >= centers[static_cast<size_t>(i) + 1])
+						++i;
+				double perPixel = (logOf(i + 1) - logOf(i)) / (centers[static_cast<size_t>(i) + 1] - centers[static_cast<size_t>(i)]);
+				if ((x < centers.front() || x > centers.back()) && perPixel <= 0)
+					perPixel = std::log(2.0) / slotWidth;	// out past the ends, keep going along the scale
+				return std::exp(logOf(i) + (x - centers[static_cast<size_t>(i)]) * perPixel);
+			};
+			const float height = (p.bottom - p.top) * 0.85f;
+			std::vector<D2D1_POINT_2F> points;
+			constexpr int steps = 240;
+			for (int k = 0; k <= steps; ++k) {
+				const float x = p.left + (p.right - p.left) * k / steps;
+				points.push_back(D2D1::Point2F(x, p.bottom - playing(frequencyUnder(x)) * height));
+			}
+			c.area(points, p.bottom, accent, 0.07f);
+			c.polyline(points, accent, 1.2f, 0.22f);
+		}
 
 		std::vector<D2D1_POINT_2F> knobs;
 		for (int i = 0; i < count; ++i) {
 			const Band& band = preset.bands[i];
 			const auto slot = slotRect(i);
 			const float x = (slot.left + slot.right) / 2;
-			const bool hot = hoverNode == i || dragBand == i;
-			if (i == selected || hot)
-				c.fillRound(D2D1::RectF(slot.left + 2, slot.top - 8, slot.right - 2, slot.bottom + 8), 7, color::raised, i == selected ? 0.9f : 0.5f);
-			if (sound) {
-				const float level = playing(band.frequency) * (p.bottom - p.top) * 0.85f;
-				const float bar = std::min(12.0f, (slot.right - slot.left) * 0.4f);
-				if (level > 1)
-					c.fillRound(rect(x - bar / 2, p.bottom - level, bar, level), 3, accent, 0.06f);
-			}
 			c.line(x, p.top, x, p.bottom, color::line, 2, 0.9f);
 			const bool gain = filterTypes[band.type].gain;
 			const float y = gain ? std::clamp(yOf(band.gain), p.top, p.bottom) : zero;
