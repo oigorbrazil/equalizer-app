@@ -41,7 +41,8 @@ sign_identity="${OPUS_SIGN_IDENTITY:--}"
 if [[ "$sign_identity" == - ]]; then
     codesign --force --sign - "$dest"
 else
-    codesign --force --sign "$sign_identity" --options runtime --timestamp "$dest"
+    plutil -lint "$here/SystemSound.entitlements"
+    codesign --force --sign "$sign_identity" --options runtime --timestamp --entitlements "$here/SystemSound.entitlements" "$dest"
 fi
 codesign --verify --strict "$dest"
 printf '%s\n' "$dest"
