@@ -2,6 +2,7 @@
 // interface (preset row, graph of the bands or of the curve, band table, settings with
 // Áudio, Geral and Sobre). Presets live in ~/Documents/System Sound.
 #import <AppKit/AppKit.h>
+#import <CoreServices/CoreServices.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -138,7 +139,7 @@ NSString* cleanName(NSString* name)
 }
 }
 
-@interface OpusController : NSObject <NSApplicationDelegate, NSWindowDelegate, NSToolbarDelegate, SSMainDelegate, SSSettingsDelegate>
+@interface OpusController : NSObject <NSApplicationDelegate, NSWindowDelegate, NSToolbarDelegate, NSMenuDelegate, SSMainDelegate, SSSettingsDelegate>
 @end
 
 @implementation OpusController {
@@ -157,6 +158,7 @@ NSString* cleanName(NSString* name)
     NSString* _outputUID;      // default output followed for the automatic presets
     NSTimer* _timer;
     NSTimer* _visualizer;
+    NSStatusItem* _statusItem;     // menu bar icon: the app keeps running with the window closed
     BOOL _checking, _releaseChecked, _releaseOk;
     NSString* _latest;         // newest version on GitHub, when newer than this one
     NSString* _download;
@@ -350,8 +352,11 @@ NSString* cleanName(NSString* name)
     [_view presetReplaced];
     _timer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(poll:) userInfo:nil repeats:YES];
     _visualizer = [NSTimer scheduledTimerWithTimeInterval:1.0 / 30 target:self selector:@selector(visualize:) userInfo:nil repeats:YES];
-    [_window makeKeyAndOrderFront:nil];
-    [NSApp activate];
+    [self buildStatusItem];
+    if (!self.launchedAtLogin) {
+        [_window makeKeyAndOrderFront:nil];
+        [NSApp activate];
+    }
     // -OpenSettings 0, 1 or 2 opens a page of the settings at launch; 3 the color picker
     if (NSNumber* page = [preferences objectForKey:@"OpenSettings"]) {
         [self showSettings:@(std::min<NSInteger>(page.integerValue, 2))];
@@ -517,6 +522,7 @@ NSString* cleanName(NSString* name)
         _view.bannerError = NO;
     }
     _gear.badge = _latest.length > 0;
+    _statusItem.button.appearsDisabled = !_audio.running();
 }
 
 - (void)updateState
@@ -679,6 +685,7 @@ NSString* cleanName(NSString* name)
         next();
         return;
     }
+    [self showMainWindow:nil];     // the question is a sheet on the window
     NSAlert* alert = [NSAlert new];
     alert.messageText = _presetName.length ? [NSString stringWithFormat:@"Salvar as alterações em “%@”?", _presetName] : @"Descartar as alterações?";
     alert.informativeText = _presetName.length ? @"As alterações feitas neste preset ainda não foram salvas." : @"Este ajuste ainda não foi salvo como preset.";
@@ -1253,9 +1260,82 @@ NSString* cleanName(NSString* name)
 
 #pragma mark - Application
 
+// Closing the window leaves the equalizer running; the Dock icon or the menu bar icon opens it again.
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender
 {
+    return NO;
+}
+
+- (BOOL)applicationShouldHandleReopen:(NSApplication*)sender hasVisibleWindows:(BOOL)visible
+{
+    if (!_window.visible)
+        [self showMainWindow:nil];
     return YES;
+}
+
+- (void)showMainWindow:(id)sender
+{
+    [_window makeKeyAndOrderFront:nil];
+    [NSApp activate];
+}
+
+// Opened by "Iniciar com o Mac": stays in the menu bar, like the Windows version in the tray.
+- (BOOL)launchedAtLogin
+{
+    NSAppleEventDescriptor* event = NSAppleEventManager.sharedAppleEventManager.currentAppleEvent;
+    return event.eventID == kAEOpenApplication && [event paramDescriptorForKeyword:keyAEPropData].enumCodeValue == keyAELaunchedAsLogInItem;
+}
+
+- (void)buildStatusItem
+{
+    _statusItem = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
+    NSImage* image = [NSImage imageWithSize:NSMakeSize(18, 18) flipped:NO drawingHandler:^BOOL(NSRect) {
+        // the three bars of the logo
+        const CGFloat bar = 3.2, gap = 2.6, bottom = 3, heights[3] = {6.5, 12, 9};
+        const CGFloat left = (18 - 3 * bar - 2 * gap) / 2;
+        [NSColor.blackColor setFill];
+        for (int i = 0; i < 3; ++i)
+            [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(left + i * (bar + gap), bottom, bar, heights[i]) xRadius:bar / 2 yRadius:bar / 2] fill];
+        return YES;
+    }];
+    image.template = YES;
+    _statusItem.button.image = image;
+    _statusItem.button.toolTip = @"System Sound";
+    _statusItem.button.appearsDisabled = !_audio.running();
+    NSMenu* menu = [NSMenu new];
+    menu.delegate = self;
+    _statusItem.menu = menu;
+}
+
+- (void)menuNeedsUpdate:(NSMenu*)menu
+{
+    if (menu != _statusItem.menu)
+        return;
+    [menu removeAllItems];
+    menu.autoenablesItems = NO;
+    [self menu:menu add:@"Abrir o System Sound" tag:0 enabled:YES checked:NO action:@selector(showMainWindow:)];
+    [self menu:menu add:@"Equalizador ligado" tag:0 enabled:YES checked:_audio.running() action:@selector(powerFromMenu:)];
+    NSArray<NSString*>* names = self.presetNames;
+    if (names.count)
+        [menu addItem:NSMenuItem.separatorItem];
+    for (NSUInteger i = 0; i < names.count && i < 12; ++i)
+        [self menu:menu add:names[i] tag:0 enabled:YES checked:[names[i] isEqualToString:_presetName] action:@selector(choosePreset:)].representedObject = names[i];
+    [menu addItem:NSMenuItem.separatorItem];
+    [self menu:menu add:@"Configurações…" tag:0 enabled:YES checked:NO action:@selector(settingsFromMenu:)];
+    [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem* quit = [[NSMenuItem alloc] initWithTitle:@"Encerrar o System Sound" action:@selector(terminate:) keyEquivalent:@""];
+    [menu addItem:quit];
+}
+
+- (void)powerFromMenu:(id)sender
+{
+    [self mainPower];
+}
+
+- (void)settingsFromMenu:(id)sender
+{
+    [self showMainWindow:nil];
+    [self showSettings:nil];
 }
 
 - (void)windowWillClose:(NSNotification*)notification

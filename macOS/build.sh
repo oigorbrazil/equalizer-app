@@ -27,6 +27,11 @@ xcrun --sdk macosx clang++ -std=c++20 -O2 -fobjc-arc -Wall -Wextra \
     -framework ServiceManagement \
     -o "$binary"
 
+# app icon: drawn by MakeIcon, packed by iconutil
+xcrun --sdk macosx clang++ -std=c++20 -O2 -fobjc-arc -Wall -Wextra -isysroot "$sdk" -mmacosx-version-min=15.0     "$here/MakeIcon.mm" -framework AppKit -o "$stage/MakeIcon"
+"$stage/MakeIcon" "$stage/AppIcon.iconset"
+iconutil -c icns "$stage/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
+
 cp "$here/Info.plist" "$app/Contents/Info.plist"
 cp "$here/../License.txt" "$app/Contents/Resources/"
 for name in 'Bass Boost' Classic Dance Rock Vocal; do
