@@ -29,7 +29,7 @@ xcrun --sdk macosx clang++ -std=c++20 -O2 -fobjc-arc -Wall -Wextra \
 cp "$here/Info.plist" "$app/Contents/Info.plist"
 cp "$here/../License.txt" "$app/Contents/Resources/"
 for name in 'Bass Boost' Classic Dance Rock Vocal; do
-    cp "$here/../PeaceFrontend/Peace/Configurations/$name.peace" "$app/Contents/Resources/"
+    cp "$here/../Presets/$name.peace" "$app/Contents/Resources/"
 done
 
 plutil -lint "$app/Contents/Info.plist"

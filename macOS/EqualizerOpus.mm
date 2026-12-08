@@ -10,8 +10,8 @@
 #include <string>
 #include <vector>
 
-// System Sound for macOS. The window is the same drawn simple mode as on Windows
-// (PeaceFrontend/Peace/OpusFx.au3): preset and output row, response curve,
+// System Sound for macOS. The window has the same parts as the old Windows interface:
+// preset and output row, response curve,
 // visualizer of what is playing and the band editor with the Peace fields of each band
 // (frequency, gain, quality and filter type). Profiles live in ~/Documents/System Sound.
 
@@ -30,7 +30,7 @@ NSString* const savedAutoUpdates = @"AutomaticUpdates";
 NSString* const projectPage = @"https://github.com/oigorbrazil/system-sound";
 NSString* const releasesPage = @"https://github.com/oigorbrazil/system-sound/releases";
 
-// Layout of the simple-mode window with the FxSound window measures; the same numbers as the Windows canvas (OpusFx.au3).
+// Layout of the simple-mode window (sizes in points).
 // Title bar of 56 pt and a divider, content of 511 pt, bottom margin of 21 pt.
 const CGFloat windowWidth = 1040;
 const CGFloat windowHeight = 602;
@@ -277,7 +277,7 @@ NSArray<NSDictionary<NSString*, NSString*>*>* outputDevices()
 - (void)fxMenu:(NSPoint)point;
 @end
 
-// The whole simple-mode window, drawn like the Windows canvas (OpusFx.au3):
+// The whole simple-mode window:
 // header, device box, response curve, band editor.
 @interface SSFxView : NSView <NSTextFieldDelegate>
 @property(nonatomic, weak) id<SSFxDelegate> delegate;
