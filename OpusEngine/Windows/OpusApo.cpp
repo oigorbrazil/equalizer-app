@@ -71,7 +71,7 @@ namespace
 		return ok;
 	}
 
-	// Diagnostic log, written only when HKLM\SOFTWARE\EqualizerOpus\EnableTrace is "true".
+	// Diagnostic log, written only when HKLM\SOFTWARE\SystemSound\EnableTrace is "true".
 	// It goes to the temporary folder of the audio service account
 	// (C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\SystemSound-engine.log).
 	// Never called from the audio thread.

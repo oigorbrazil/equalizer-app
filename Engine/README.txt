@@ -21,12 +21,12 @@ Arquivos
   OpusEngine\Tests\EngineTests.cpp   testes do núcleo (também usados no Mac)
 
 Identidade do motor
-  DLL          EqualizerOpusAPO.dll
+  DLL          SystemSoundAPO.dll
   CLSIDs       {13FBB8AE-91B1-4C11-9A92-2D95A332E2C1} (pre-mix)
                {B16FEFFD-E3DF-4154-8F25-1935A242D1C9} (post-mix)
-  Registro     HKLM\SOFTWARE\EqualizerOpus (InstallPath, ConfigPath)
-               HKLM\SOFTWARE\EqualizerOpus\Child APOs\{dispositivo}
-  Pasta        C:\Program Files\EqualizerOpus
+  Registro     HKLM\SOFTWARE\SystemSound (InstallPath, ConfigPath)
+               HKLM\SOFTWARE\SystemSound\Child APOs\{dispositivo}
+  Pasta        C:\Program Files\System Sound
 
 O Equalizer APO original e o System Sound não podem estar no mesmo
 dispositivo. O OpusDevice.exe recusa a instalação (código 3) quando encontra

@@ -27,7 +27,7 @@ VIAddVersionKey "LegalCopyright" "System Sound contributors"
   Name "Motor de áudio do System Sound"
   VIAddVersionKey "FileDescription" "Instala o motor de áudio do System Sound"
   RequestExecutionLevel admin
-  InstallDir "$PROGRAMFILES64\EqualizerOpus"
+  InstallDir "$PROGRAMFILES64\System Sound"
   SilentInstall silent
   !insertmacro MUI_UNPAGE_CONFIRM
   !insertmacro MUI_UNPAGE_INSTFILES
@@ -64,14 +64,14 @@ VIAddVersionKey "LegalCopyright" "System Sound contributors"
   Function .onInit
     !insertmacro VerifyPlatform
     SetRegView 64
-    StrCpy $INSTDIR "$PROGRAMFILES64\EqualizerOpus"
+    StrCpy $INSTDIR "$PROGRAMFILES64\System Sound"
   FunctionEnd
 
   Section
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
     File "${PROJECT_ROOT}\Engine\Install-OpusEngine.ps1"
-    File "${ENGINE_FILES}\EqualizerOpusAPO.dll"
+    File "${ENGINE_FILES}\SystemSoundAPO.dll"
     File "${ENGINE_FILES}\OpusDevice.exe"
 
     ${DisableX64FSRedirection}
@@ -112,7 +112,7 @@ VIAddVersionKey "LegalCopyright" "System Sound contributors"
   Function un.onInit
     !insertmacro VerifyPlatform
     SetRegView 64
-    StrCpy $INSTDIR "$PROGRAMFILES64\EqualizerOpus"
+    StrCpy $INSTDIR "$PROGRAMFILES64\System Sound"
   FunctionEnd
 
   Section "Uninstall"

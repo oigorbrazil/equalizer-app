@@ -24,8 +24,8 @@ namespace opus
 	const wchar_t* const foreignPreMixText = L"{EACD2258-FCAC-4FF4-B36D-419E924A6D79}";
 	const wchar_t* const foreignPostMixText = L"{EC1CC9CE-FAED-4822-828A-82A81A6F018F}";
 
-	const wchar_t* const engineKey = L"SOFTWARE\\EqualizerOpus";
-	const wchar_t* const childKey = L"SOFTWARE\\EqualizerOpus\\Child APOs";
+	const wchar_t* const engineKey = L"SOFTWARE\\SystemSound";
+	const wchar_t* const childKey = L"SOFTWARE\\SystemSound\\Child APOs";
 	const wchar_t* const renderKey = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render";
 	const wchar_t* const captureKey = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Capture";
 

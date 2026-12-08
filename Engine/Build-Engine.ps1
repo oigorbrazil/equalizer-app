@@ -1,5 +1,5 @@
 ﻿# Builds the System Sound engine for x64 from OpusEngine\ (no external libraries):
-#   EqualizerOpusAPO.dll  audio effect loaded by Windows
+#   SystemSoundAPO.dll  audio effect loaded by Windows
 #   OpusDevice.exe        enables the effect on audio devices
 # and runs the engine tests. Output: x64\Release (static runtime, no extra DLLs).
 [CmdletBinding()]
@@ -29,11 +29,11 @@ call "$vs\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 >nul
 cd /d "$work"
 $tests
 rc /nologo /fo apo.res "$windows\OpusVersion.rc" || exit /b 1
-cl $flags /LD "$windows\OpusApo.cpp" $core apo.res /Fe:"$Output\EqualizerOpusAPO.dll" /link /DEF:"$windows\OpusApo.def" /guard:cf /NODEFAULTLIB:atls.lib audiobaseprocessingobject.lib audiomediatypecrt.lib audioeng.lib legacy_stdio_definitions.lib ole32.lib advapi32.lib || exit /b 1
+cl $flags /LD "$windows\OpusApo.cpp" $core apo.res /Fe:"$Output\SystemSoundAPO.dll" /link /DEF:"$windows\OpusApo.def" /guard:cf /NODEFAULTLIB:atls.lib audiobaseprocessingobject.lib audiomediatypecrt.lib audioeng.lib legacy_stdio_definitions.lib ole32.lib advapi32.lib || exit /b 1
 rc /nologo /fo tool.res /dOPUS_TOOL "$windows\OpusVersion.rc" || exit /b 1
 cl $flags "$windows\OpusDevice.cpp" tool.res /Fe:"$Output\OpusDevice.exe" /link /guard:cf ole32.lib advapi32.lib shell32.lib || exit /b 1
 "@ | Set-Content -LiteralPath $script -Encoding ascii
 cmd /c "`"$script`""
 if ($LASTEXITCODE -ne 0) { throw "a compilação do motor falhou ($LASTEXITCODE)." }
-foreach ($leftover in 'EqualizerOpusAPO.lib', 'EqualizerOpusAPO.exp') { Remove-Item -LiteralPath (Join-Path $Output $leftover) -ErrorAction SilentlyContinue }
-Get-Item -LiteralPath (Join-Path $Output 'EqualizerOpusAPO.dll'), (Join-Path $Output 'OpusDevice.exe') | Select-Object Name, Length, LastWriteTime
+foreach ($leftover in 'SystemSoundAPO.lib', 'SystemSoundAPO.exp') { Remove-Item -LiteralPath (Join-Path $Output $leftover) -ErrorAction SilentlyContinue }
+Get-Item -LiteralPath (Join-Path $Output 'SystemSoundAPO.dll'), (Join-Path $Output 'OpusDevice.exe') | Select-Object Name, Length, LastWriteTime

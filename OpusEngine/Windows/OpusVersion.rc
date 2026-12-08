@@ -6,7 +6,7 @@
 #define OPUS_FILE_TYPE VFT_APP
 #else
 #define OPUS_FILE_DESCRIPTION "System Sound - efeito de audio"
-#define OPUS_FILE_NAME "EqualizerOpusAPO.dll"
+#define OPUS_FILE_NAME "SystemSoundAPO.dll"
 #define OPUS_FILE_TYPE VFT_DLL
 #endif
 

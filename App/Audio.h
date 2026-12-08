@@ -34,7 +34,7 @@ namespace ss
 		void* enumerator = nullptr;
 	};
 
-	// Engine (HKLM\SOFTWARE\EqualizerOpus).
+	// Engine (HKLM\SOFTWARE\SystemSound).
 	std::wstring engineFolder();          // "" when the engine is not installed
 	std::wstring engineConfigFolder();
 	struct EngineDevice

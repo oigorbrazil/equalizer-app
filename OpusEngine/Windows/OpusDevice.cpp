@@ -649,7 +649,7 @@ int wmain(int argc, wchar_t* argv[])
 			}
 			if (!registered())
 			{
-				fwprintf(stderr, L"o motor não está registrado (regsvr32 EqualizerOpusAPO.dll)\n");
+				fwprintf(stderr, L"o motor não está registrado (regsvr32 SystemSoundAPO.dll)\n");
 				return 2;
 			}
 			if (!unprotectedAudioEngine())

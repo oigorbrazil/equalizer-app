@@ -172,9 +172,18 @@ namespace ss
 		enumerator = client = nullptr;
 	}
 
+	// the engine's key; engines installed before the rename still use the old one until reinstalled
+	std::wstring engineValue(const wchar_t* name)
+	{
+		std::wstring value = registryText(L"SOFTWARE\\SystemSound", name);
+		if (value.empty())
+			value = registryText(L"SOFTWARE\\EqualizerOpus", name);
+		return value;
+	}
+
 	std::wstring engineFolder()
 	{
-		std::wstring folder = registryText(L"SOFTWARE\\EqualizerOpus", L"InstallPath");
+		std::wstring folder = engineValue(L"InstallPath");
 		if (!folder.empty() && folder.back() == L'\\')
 			folder.pop_back();
 		return folder;
@@ -182,7 +191,7 @@ namespace ss
 
 	std::wstring engineConfigFolder()
 	{
-		std::wstring folder = registryText(L"SOFTWARE\\EqualizerOpus", L"ConfigPath");
+		std::wstring folder = engineValue(L"ConfigPath");
 		if (folder.empty() && !engineFolder().empty())
 			folder = engineFolder() + L"\\config";
 		if (!folder.empty() && folder.back() == L'\\')

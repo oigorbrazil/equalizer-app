@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $nsis = (Resolve-Path -LiteralPath $MakeNsis).Path
 $engine = (Resolve-Path -LiteralPath $EngineDirectory).Path
-$audioFiles = 'EqualizerOpusAPO.dll','OpusDevice.exe'
+$audioFiles = 'SystemSoundAPO.dll','OpusDevice.exe'
 foreach ($file in $audioFiles) {
     if (-not (Test-Path -LiteralPath (Join-Path $engine $file) -PathType Leaf)) {
         throw "Arquivo do motor ausente: $file. Compile com Engine/Build-Engine.ps1."

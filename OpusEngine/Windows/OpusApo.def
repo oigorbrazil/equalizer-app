@@ -1,4 +1,4 @@
-LIBRARY EqualizerOpusAPO
+LIBRARY SystemSoundAPO
 EXPORTS
 	DllCanUnloadNow PRIVATE
 	DllGetClassObject PRIVATE
