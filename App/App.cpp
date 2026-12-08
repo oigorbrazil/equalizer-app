@@ -1073,9 +1073,24 @@ namespace ss
 		for (float level : shown)
 			sound = sound || level > 0.01f;
 		if (sound && IsWindowVisible(hwnd)) {
+			// measured from 25 Hz to 18 kHz; beyond that the level fades smoothly to the edges of the graph
+			const float height = (p.bottom - p.top) * 0.85f;
+			const auto fade = [](double t) { return static_cast<float>(t * t * (3 - 2 * t)); };
 			std::vector<D2D1_POINT_2F> points;
+			constexpr int fadeSteps = 8;
+			const double first = Spectrum::centerOf(0), last = Spectrum::centerOf(Spectrum::bandCount - 1);
+			for (int i = 0; i < fadeSteps; ++i) {
+				const double t = i / double(fadeSteps);
+				const double f = lowestShown * std::pow(first / lowestShown, t);
+				points.push_back(D2D1::Point2F(xOf(f), p.bottom - shown.front() * fade(t) * height));
+			}
 			for (int i = 0; i < Spectrum::bandCount; ++i)
-				points.push_back(D2D1::Point2F(xOf(Spectrum::centerOf(i)), p.bottom - shown[static_cast<size_t>(i)] * (p.bottom - p.top) * 0.85f));
+				points.push_back(D2D1::Point2F(xOf(Spectrum::centerOf(i)), p.bottom - shown[static_cast<size_t>(i)] * height));
+			for (int i = 1; i <= fadeSteps; ++i) {
+				const double t = i / double(fadeSteps);
+				const double f = last * std::pow(highestShown / last, t);
+				points.push_back(D2D1::Point2F(xOf(f), p.bottom - shown.back() * fade(1 - t) * height));
+			}
 			c.area(points, p.bottom, accent, 0.07f);
 			c.polyline(points, accent, 1.2f, 0.22f);
 		}
