@@ -1,7 +1,7 @@
 #include <winres.h>
 
-#define APP_VERSION 2,0,0,0
-#define APP_VERSION_TEXT "2.0.0.0"
+#define APP_VERSION 2,0,1,0
+#define APP_VERSION_TEXT "2.0.1.0"
 
 1 ICON "icon.ico"
 1 RT_MANIFEST "SystemSound.manifest"
