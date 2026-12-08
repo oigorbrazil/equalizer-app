@@ -86,8 +86,33 @@ int main(int argc, char** argv)
         peak.bands[0].enabled = false;
         require(std::abs(measuredGain(peak, 48000, 1000)) < 0.01, "Disabled filters must pass the signal");
 
+        // Bass and treble shortcuts are shelves at 100 Hz and 6 kHz, shown in the response curve.
+        opus::Preset shelves = opus::flatPreset();
+        shelves.bass = 6;
+        shelves.treble = -6;
+        const auto curve = opus::responseCurve(shelves, 48000, 301);
+        require(std::abs(curve.front() - 6) < 0.5, "The bass shelf did not lift 20 Hz");
+        require(std::abs(curve[150]) < 0.5, "The shelves changed 632 Hz");
+        require(std::abs(curve.back() + 6) < 0.5, "The treble shelf did not cut 20 kHz");
+        require(std::abs(measuredGain(shelves, 48000, 30)) < 0.2, "Bass shelf headroom was incorrect");
+
+        // Balance follows the Windows matrix: fully left mixes both sides into the left.
+        opus::Preset left = opus::flatPreset();
+        left.balance = -0.5;
+        {
+            opus::Equalizer equalizer;
+            equalizer.configure(left, 48000);
+            equalizer.beginBlock();
+            const auto out = equalizer.process({0.2f, 0.4f});
+            require(std::abs(out.left - 0.3f) < 1e-6 && std::abs(out.right) < 1e-6, "Balance to the left was incorrect");
+        }
+
+        flat.bass = 4.5;
+        flat.trebleFrequency = 8000;
+        flat.balance = 0.25;
         const auto roundTrip = opus::readPeacePreset(opus::writePeacePreset(flat));
-        require(roundTrip.preamp == flat.preamp && roundTrip.bands.back().frequency == flat.bands.back().frequency,
+        require(roundTrip.preamp == flat.preamp && roundTrip.bands.back().frequency == flat.bands.back().frequency &&
+            roundTrip.bass == 4.5 && roundTrip.trebleFrequency == 8000 && roundTrip.balance == 0.25,
             "Preset values did not survive a round trip");
         bool refusedEffects = false;
         try {
@@ -115,7 +140,17 @@ int main(int argc, char** argv)
         for (int i = 0; i < 400; ++i)
             queue.pull();
         require(queue.pull().left == 0, "Underrun must render silence");
-        std::cout << "Equalizer, Peace presets and stereo queue passed.\n";
+
+        opus::SpectrumMeter meter;                 // a 1 kHz tone lights the 1 kHz band most
+        meter.reset(48000);
+        for (unsigned i = 0; i < 48000; ++i) {
+            const float signal = static_cast<float>(0.5 * std::sin(i * 1000 * 2 * std::numbers::pi / 48000));
+            meter.push({signal, signal});
+        }
+        const auto levels = meter.levels();
+        require(std::max_element(levels.begin(), levels.end()) - levels.begin() == 5, "The spectrum meter missed the 1 kHz band");
+        require(levels[5] > 0.9f && levels[0] < 0.35f, "The spectrum meter levels were out of range");
+        std::cout << "Equalizer, Peace presets, stereo queue and spectrum meter passed.\n";
     } catch (const std::exception& failure) {
         std::cerr << failure.what() << '\n';
         return 1;

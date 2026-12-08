@@ -1,22 +1,39 @@
-﻿# Builds the Equalizer Opus engine (EqualizerOpusAPO.dll and OpusDevice.exe) for x64.
-# Run Prepare-Deps.ps1 once before.
-param([string]$Configuration = "Release", [string]$Targets = "Common;EqualizerAPO;OpusDevice", [string]$Deps = "$env:LOCALAPPDATA\opus-engine-deps")
-$ErrorActionPreference = "Stop"
+﻿# Builds the System Sound engine for x64 from OpusEngine\ (no external libraries):
+#   SystemSoundAPO.dll  audio effect loaded by Windows
+#   OpusDevice.exe        enables the effect on audio devices
+# and runs the engine tests. Output: x64\Release (static runtime, no extra DLLs).
+[CmdletBinding()]
+param([string]$Output, [switch]$SkipTests)
+$ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
+if (-not $Output) { $Output = Join-Path $repo 'x64\Release' }
 $env:PATH = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer;$env:PATH"
-$vs = & vswhere.exe -latest -products * -property installationPath
-$bat = "$env:TEMP\opus-engine-build.cmd"
+$vs = & vswhere.exe -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $vs) { throw 'Visual Studio com as ferramentas C++ não foi encontrado.' }
+
+$engine = Join-Path $repo 'OpusEngine'
+$windows = Join-Path $engine 'Windows'
+$work = (New-Item -ItemType Directory -Force -Path (Join-Path $env:TEMP 'opus-engine-build')).FullName
+New-Item -ItemType Directory -Force -Path $Output | Out-Null
+$core = "`"$engine\OpusDsp.cpp`" `"$engine\OpusConfig.cpp`" `"$engine\OpusProcessor.cpp`""
+$flags = '/nologo /std:c++17 /O2 /MT /EHsc /W4 /permissive- /DUNICODE /D_UNICODE /guard:cf /Qspectre-'
+$script = Join-Path $work 'build.cmd'
+$tests = if ($SkipTests) { '' } else {
 @"
-call "$vs\Common7\Tools\VsDevCmd.bat" -arch=x64 >nul
-msbuild "$repo\EqualizerOpus.sln" /nologo /v:minimal /m /t:$Targets /p:Configuration=$Configuration /p:Platform=x64 /p:OpusDeps="$Deps\x64"
-"@ | Set-Content $bat -Encoding ascii
-$ErrorActionPreference = "Continue"
-cmd /c "`"$bat`"" 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match 'error|warning C4|->' } | Select-Object -Last 40
-if ($LASTEXITCODE -ne 0) { throw "msbuild falhou ($LASTEXITCODE)" }
-$out = "$repo\x64\$Configuration"
-Copy-Item "$Deps\x64\bin\*.dll" $out -Force
-$crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT" -Directory | Select-Object -Last 1
-foreach ($d in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") { Copy-Item "$($crt.FullName)\$d" $out -Force }
-Get-ChildItem $out -Include *.dll, *.exe -Recurse | Select-Object Name, Length, LastWriteTime
-
-
+cl $flags "$engine\Tests\EngineTests.cpp" $core /Fe:engine-tests.exe || exit /b 1
+.\engine-tests.exe || exit /b 1
+"@ }
+@"
+@echo off
+call "$vs\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 >nul
+cd /d "$work"
+$tests
+rc /nologo /fo apo.res "$windows\OpusVersion.rc" || exit /b 1
+cl $flags /LD "$windows\OpusApo.cpp" $core apo.res /Fe:"$Output\SystemSoundAPO.dll" /link /DEF:"$windows\OpusApo.def" /guard:cf /NODEFAULTLIB:atls.lib audiobaseprocessingobject.lib audiomediatypecrt.lib audioeng.lib legacy_stdio_definitions.lib ole32.lib advapi32.lib || exit /b 1
+rc /nologo /fo tool.res /dOPUS_TOOL "$windows\OpusVersion.rc" || exit /b 1
+cl $flags "$windows\OpusDevice.cpp" tool.res /Fe:"$Output\OpusDevice.exe" /link /guard:cf ole32.lib advapi32.lib shell32.lib || exit /b 1
+"@ | Set-Content -LiteralPath $script -Encoding ascii
+cmd /c "`"$script`""
+if ($LASTEXITCODE -ne 0) { throw "a compilação do motor falhou ($LASTEXITCODE)." }
+foreach ($leftover in 'SystemSoundAPO.lib', 'SystemSoundAPO.exp') { Remove-Item -LiteralPath (Join-Path $Output $leftover) -ErrorAction SilentlyContinue }
+Get-Item -LiteralPath (Join-Path $Output 'SystemSoundAPO.dll'), (Join-Path $Output 'OpusDevice.exe') | Select-Object Name, Length, LastWriteTime

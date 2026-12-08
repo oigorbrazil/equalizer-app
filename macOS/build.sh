@@ -20,8 +20,9 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 xcrun --sdk macosx clang++ -std=c++20 -O2 -fobjc-arc -Wall -Wextra \
     -arch arm64 -arch x86_64 -isysroot "$sdk" -mmacosx-version-min=15.0 \
-    "$here/EqualizerOpus.mm" "$here/SystemAudio.mm" "$here/EqualizerCore.cpp" \
-    "$here/../filters/BiQuad.cpp" -framework AppKit -framework Foundation \
+    "$here/SystemSound.mm" "$here/MainView.mm" "$here/SettingsView.mm" "$here/Style.mm" \
+    "$here/SystemAudio.mm" "$here/EqualizerCore.cpp" \
+    "$here/../OpusEngine/OpusDsp.cpp" -framework AppKit -framework Foundation \
     -framework AudioToolbox -framework CoreAudio -framework UniformTypeIdentifiers \
     -framework ServiceManagement \
     -o "$binary"
@@ -29,7 +30,7 @@ xcrun --sdk macosx clang++ -std=c++20 -O2 -fobjc-arc -Wall -Wextra \
 cp "$here/Info.plist" "$app/Contents/Info.plist"
 cp "$here/../License.txt" "$app/Contents/Resources/"
 for name in 'Bass Boost' Classic Dance Rock Vocal; do
-    cp "$here/../PeaceFrontend/Peace/Configurations/$name.peace" "$app/Contents/Resources/"
+    cp "$here/../Presets/$name.peace" "$app/Contents/Resources/"
 done
 
 plutil -lint "$app/Contents/Info.plist"

@@ -22,16 +22,24 @@ Para gerar uma versão de distribuição, defina OPUS_SIGN_IDENTITY com um
 certificado Developer ID Application e OPUS_NOTARY_PROFILE com o perfil
 do notarytool já configurado no Mac.
 
-Abra System Sound, toque uma música e clique em Ativar equalizador.
+Abra System Sound, toque uma música e clique no botão Desligado, no alto
+da janela, para ligar o equalizador.
 Aceite a solicitação de captura de áudio do sistema. Para conceder a
 permissão mais tarde, abra Ajustes do Sistema, Privacidade e Segurança,
 Gravação de Tela e Áudio do Sistema. O Opus encaminha o áudio processado para
 a saída padrão. Ao desligar o equalizador ou sair, o Core Audio retoma a
 reprodução direta.
 
-A tela inicial tem 13 bandas e pré-amplificador. Os botões Importar e
-Salvar leem e gravam presets .peace paramétricos estéreo. Presets de
-roteamento, multicanal e efeitos avançados exigem conversão antes do uso.
+A janela é igual à do Windows: a linha de presets (Salvar, menu …,
+pré-amplificador, Faixas ou Curva e saída), o gráfico e a tabela de
+bandas com Hz, dB, Q e filtro. No modo Faixas, arraste a coluna para
+cima ou para baixo; no modo Curva, arraste o ponto pela frequência e pelo
+ganho (com Shift, só o ganho) e dê um clique duplo para criar uma banda.
+Clique numa célula da tabela para digitar o valor; Tab passa para a
+próxima. O menu … salva, renomeia, exclui, importa e exporta presets
+.peace paramétricos estéreo. Presets de roteamento, multicanal e efeitos
+avançados exigem conversão antes do uso. Em Configurações, cada saída de
+áudio pode ter um preset automático.
 
 Para o som não estourar, o volume geral baixa sozinho na medida do maior
 reforço das bandas: com o grave em +10 dB, o resto da música desce 10 dB e o

@@ -3,9 +3,9 @@ name: Instalador macOS
 on:
   push:
     branches: [main]
-    paths: ["macOS/**", "filters/**", ".github/workflows/macos.yml"]
+    paths: ["macOS/**", "OpusEngine/**", "Presets/**", ".github/workflows/macos.yml"]
   pull_request:
-    paths: ["macOS/**", "filters/**", ".github/workflows/macos.yml"]
+    paths: ["macOS/**", "OpusEngine/**", "Presets/**", ".github/workflows/macos.yml"]
   release:
     types: [published]
   workflow_dispatch:
@@ -26,9 +26,13 @@ jobs:
       - name: Testes do núcleo
         run: |
           xcrun clang++ -std=c++20 -O2 -Wall -Wextra \
-            macOS/CoreTests.cpp macOS/EqualizerCore.cpp filters/BiQuad.cpp \
+            macOS/CoreTests.cpp macOS/EqualizerCore.cpp OpusEngine/OpusDsp.cpp \
             -o "$RUNNER_TEMP/core-tests"
-          cd PeaceFrontend/Peace/Configurations
+          xcrun clang++ -std=c++17 -O2 -Wall -Wextra \
+            OpusEngine/Tests/EngineTests.cpp OpusEngine/OpusDsp.cpp OpusEngine/OpusConfig.cpp OpusEngine/OpusProcessor.cpp \
+            -o "$RUNNER_TEMP/engine-tests"
+          "$RUNNER_TEMP/engine-tests"
+          cd Presets
           "$RUNNER_TEMP/core-tests" "Bass Boost.peace" Classic.peace Dance.peace Rock.peace Vocal.peace
 
       - name: Gerar o .dmg
@@ -38,6 +42,39 @@ jobs:
         with:
           name: SystemSound-macOS-universal
           path: ${{ runner.temp }}/out/SystemSound-macOS-universal.dmg
+
+      - name: Capturas da janela
+        if: github.event_name != 'release'
+        continue-on-error: true
+        run: |
+          bash macOS/build.sh "$RUNNER_TEMP/app"
+          app="$RUNNER_TEMP/app/System Sound.app"
+          shots="$RUNNER_TEMP/shots"
+          mkdir -p "$shots"
+          defaults write org.systemsound.app AutomaticUpdates -bool false
+          defaults write org.systemsound.app StartupInitialized -bool true
+          defaults write org.systemsound.app LastPeacePreset -string "$(cat Presets/Rock.peace)"
+          defaults write org.systemsound.app LastPresetName -string Rock
+          shoot() {
+            open -n "$app" --args "$@"
+            sleep 6
+            screencapture -x "$shots/$name.png" || true
+            pkill -x SystemSound || true
+            sleep 2
+          }
+          name=faixas; defaults write org.systemsound.app CurveView -bool false; shoot
+          name=curva; defaults write org.systemsound.app CurveView -bool true; shoot
+          name=audio; shoot -OpenSettings 0
+          name=geral; shoot -OpenSettings 1
+          name=sobre; shoot -OpenSettings 2
+          name=cor; shoot -OpenSettings 3
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'release'
+        continue-on-error: true
+        with:
+          name: capturas-macos
+          path: ${{ runner.temp }}/shots
 
       - name: Anexar à release
         if: github.event_name == 'release' || inputs.tag != ''

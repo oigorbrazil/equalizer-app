@@ -1,0 +1,39 @@
+#include <winver.h>
+
+#ifdef OPUS_TOOL
+#define OPUS_FILE_DESCRIPTION "System Sound - dispositivos"
+#define OPUS_FILE_NAME "OpusDevice.exe"
+#define OPUS_FILE_TYPE VFT_APP
+#else
+#define OPUS_FILE_DESCRIPTION "System Sound - efeito de audio"
+#define OPUS_FILE_NAME "SystemSoundAPO.dll"
+#define OPUS_FILE_TYPE VFT_DLL
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 2,0,0,0
+ PRODUCTVERSION 2,0,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE OPUS_FILE_TYPE
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041604b0"
+        BEGIN
+            VALUE "CompanyName", "System Sound"
+            VALUE "FileDescription", OPUS_FILE_DESCRIPTION
+            VALUE "FileVersion", "2.0.0.0"
+            VALUE "InternalName", OPUS_FILE_NAME
+            VALUE "OriginalFilename", OPUS_FILE_NAME
+            VALUE "ProductName", "System Sound"
+            VALUE "ProductVersion", "2.0.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x416, 1200
+    END
+END

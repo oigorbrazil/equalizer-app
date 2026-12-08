@@ -14,8 +14,8 @@ SetCompressor /SOLID lzma
 !define PROJECT_URL "https://github.com/oigorbrazil/system-sound"
 
 OutFile "${SETUP_OUTPUT}"
-Icon "${PROJECT_ROOT}\PeaceFrontend\Peace\Images\icon.ico"
-UninstallIcon "${PROJECT_ROOT}\PeaceFrontend\Peace\Images\icon.ico"
+Icon "${PROJECT_ROOT}\App\Resources\icon.ico"
+UninstallIcon "${PROJECT_ROOT}\App\Resources\icon.ico"
 VIProductVersion "${APP_VERSION}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "FileVersion" "${APP_VERSION}"
@@ -27,7 +27,7 @@ VIAddVersionKey "LegalCopyright" "System Sound contributors"
   Name "Motor de áudio do System Sound"
   VIAddVersionKey "FileDescription" "Instala o motor de áudio do System Sound"
   RequestExecutionLevel admin
-  InstallDir "$PROGRAMFILES64\EqualizerOpus"
+  InstallDir "$PROGRAMFILES64\System Sound"
   SilentInstall silent
   !insertmacro MUI_UNPAGE_CONFIRM
   !insertmacro MUI_UNPAGE_INSTFILES
@@ -64,20 +64,15 @@ VIAddVersionKey "LegalCopyright" "System Sound contributors"
   Function .onInit
     !insertmacro VerifyPlatform
     SetRegView 64
-    StrCpy $INSTDIR "$PROGRAMFILES64\EqualizerOpus"
+    StrCpy $INSTDIR "$PROGRAMFILES64\System Sound"
   FunctionEnd
 
   Section
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
     File "${PROJECT_ROOT}\Engine\Install-OpusEngine.ps1"
-    File "${ENGINE_FILES}\EqualizerOpusAPO.dll"
+    File "${ENGINE_FILES}\SystemSoundAPO.dll"
     File "${ENGINE_FILES}\OpusDevice.exe"
-    File "${ENGINE_FILES}\sndfile.dll"
-    File "${ENGINE_FILES}\fftw3f.dll"
-    File "${ENGINE_FILES}\msvcp140.dll"
-    File "${ENGINE_FILES}\vcruntime140.dll"
-    File "${ENGINE_FILES}\vcruntime140_1.dll"
 
     ${DisableX64FSRedirection}
     nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\Install-OpusEngine.ps1" -Source "$PLUGINSDIR" -Target "$INSTDIR"'
@@ -117,7 +112,7 @@ VIAddVersionKey "LegalCopyright" "System Sound contributors"
   Function un.onInit
     !insertmacro VerifyPlatform
     SetRegView 64
-    StrCpy $INSTDIR "$PROGRAMFILES64\EqualizerOpus"
+    StrCpy $INSTDIR "$PROGRAMFILES64\System Sound"
   FunctionEnd
 
   Section "Uninstall"
@@ -212,6 +207,8 @@ VIAddVersionKey "LegalCopyright" "System Sound contributors"
     Delete "$INSTDIR\SystemSound.exe"
     IfErrors appUninstallError
     Delete "$INSTDIR\License.txt"
+    Delete "$INSTDIR\SystemSound.ini"
+    Delete "$INSTDIR\peace.ini"
     Delete "$SMPROGRAMS\System Sound.lnk"
     Delete "$SMSTARTUP\System Sound.lnk"
     DeleteRegKey HKCU "${APP_UNINSTALL}"
