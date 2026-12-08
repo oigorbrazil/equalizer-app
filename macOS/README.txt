@@ -11,6 +11,10 @@ Para gerar o instalador em um Mac, abra o Terminal na raiz do repositório e exe
 O resultado fica em macOS/build/SystemSound-macOS-universal.dmg. Abra a
 imagem e arraste o System Sound para Aplicativos.
 
+A janela do instalador (fundo com a seta, posição dos ícones e ícone do volume)
+é montada pelo dmgbuild, que o package.sh instala com o pip em um ambiente
+temporário. Sem internet, o .dmg sai com a janela simples do Finder.
+
 Para compilar somente o aplicativo, execute
 
     bash macOS/build.sh

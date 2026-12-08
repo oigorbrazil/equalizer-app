@@ -105,6 +105,12 @@ jobs:
           app="$RUNNER_TEMP/app/System Sound.app"
           shots="$RUNNER_TEMP/shots"
           mkdir -p "$shots"
+          hdiutil attach "$RUNNER_TEMP/out/SystemSound-macOS-universal.dmg" > /dev/null
+          open "/Volumes/System Sound"
+          sleep 5
+          screencapture -x "$shots/instalador.png" || true
+          osascript -e 'tell application "Finder" to close every window' || true
+          hdiutil detach "/Volumes/System Sound" > /dev/null || true
           defaults write org.systemsound.app AutomaticUpdates -bool false
           defaults write org.systemsound.app StartupInitialized -bool true
           defaults write org.systemsound.app LastPeacePreset -string "$(cat Presets/Rock.peace)"

@@ -1298,7 +1298,7 @@ NSString* cleanName(NSString* name)
             [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(left + i * (bar + gap), bottom, bar, heights[i]) xRadius:bar / 2 yRadius:bar / 2] fill];
         return YES;
     }];
-    image.template = YES;
+    [image setTemplate:YES];
     _statusItem.button.image = image;
     _statusItem.button.toolTip = @"System Sound";
     _statusItem.button.appearsDisabled = !_audio.running();
