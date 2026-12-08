@@ -83,6 +83,9 @@ namespace ss
 		float yOf(double db) const;
 		double dbAt(float y) const;
 		D2D1_POINT_2F nodePoint(int band) const;
+		bool slotView() const { return !settings.curveView; }
+		D2D1_RECT_F slotRect(int band) const;	// column of a band in the band view
+		void paintSlots(Canvas& c);
 		int nodeAt(float x, float y) const;
 		std::wstring bannerText(int& action) const;
 		float contentWidth() const;

@@ -26,9 +26,9 @@ namespace ss
 		constexpr int preampRow = 9;
 		constexpr double lowestShown = 10.0, highestShown = 22000.0;	// the graph covers every frequency a band can have
 		const D2D1_RECT_F presetBox = rect(20, 64, 260, 36), saveButton = rect(288, 64, 86, 36), moreButton = rect(382, 64, 36, 36),
-			preampBox = rect(426, 64, 156, 36), targetBox = rect(W - 20 - 300, 64, 300, 36);
+			preampBox = rect(426, 64, 156, 36), viewBox = rect(592, 64, 122, 36), targetBox = rect(W - 20 - 300, 64, 300, 36);
 
-		enum Kind { None, Close, Minimize, Gear, Power, PresetBox, Save, More, Preamp, Target, BannerAction, Cell, AddColumn, Header, RemoveBand };
+		enum Kind { None, Close, Minimize, Gear, Power, PresetBox, Save, More, Preamp, Target, BannerAction, Cell, AddColumn, Header, RemoveBand, View };
 
 		const wchar_t* const shortNames[18][2] = {
 			{L"Pico", L"Peak"}, {L"P-baixa", L"Low-pass"}, {L"P-alta", L"High-pass"}, {L"P-banda", L"Band"},
@@ -828,11 +828,26 @@ namespace ss
 		return range - (y - p.top) / (p.bottom - p.top) * 2 * range;
 	}
 
+	D2D1_RECT_F App::slotRect(int band) const
+	{
+		const auto p = plotArea();
+		const int count = std::max(1, static_cast<int>(preset.bands.size()));
+		const float width = std::min(88.0f, (p.right - p.left) / count);
+		const float left = p.left + ((p.right - p.left) - width * count) / 2 + band * width;
+		return D2D1::RectF(left, p.top, left + width, p.bottom);
+	}
+
 	D2D1_POINT_2F App::nodePoint(int band) const
 	{
-		// every point sits on the curve, at its band's frequency
 		const auto p = plotArea();
 		const Band& b = preset.bands[band];
+		if (slotView()) {
+			// band view: the point is the height of the band's own gain, in its column
+			const auto slot = slotRect(band);
+			const float y = filterTypes[b.type].gain ? std::clamp(yOf(b.gain), p.top, p.bottom) : yOf(0);
+			return D2D1::Point2F((slot.left + slot.right) / 2, y);
+		}
+		// curve view: every point sits on the curve, at its band's frequency
 		const double level = band < static_cast<int>(nodeLevels.size()) ? nodeLevels[band] : 0.0;
 		return D2D1::Point2F(std::clamp(xOf(b.frequency), p.left, p.right), std::clamp(yOf(level), p.top, p.bottom));
 	}
@@ -860,6 +875,17 @@ namespace ss
 
 	int App::nodeAt(float x, float y) const
 	{
+		if (slotView()) {
+			const auto p = plotArea();
+			if (y < p.top - 12 || y > p.bottom + 12)
+				return -1;
+			for (int i = 0; i < static_cast<int>(preset.bands.size()); ++i) {
+				const auto slot = slotRect(i);
+				if (x >= slot.left && x < slot.right)
+					return i;
+			}
+			return -1;
+		}
 		int best = -1;
 		float bestDistance = 13 * 13;
 		for (int i = static_cast<int>(preset.bands.size()) - 1; i >= 0; --i) {
@@ -1015,6 +1041,20 @@ namespace ss
 
 		drawDropdown(c, targetBox, std::wstring(T(L"Saída: ", L"Output: ")) + outputName(settings.target), isHover(Target));
 		hits.push_back({targetBox, Target, -1, -1});
+
+		// band view or curve view
+		c.fillRound(viewBox, 7, color::raised);
+		const wchar_t* views[2] = {T(L"Faixas", L"Bands"), T(L"Curva", L"Curve")};
+		for (int i = 0; i < 2; ++i) {
+			const auto half = rect(viewBox.left + 3 + i * 58, viewBox.top + 3, 58, 30);
+			const bool current = (i == 1) == settings.curveView;
+			if (current)
+				c.fillRound(half, 5, color::hover);
+			else if (isHover(View, i))
+				c.fillRound(half, 5, color::hover, 0.5f);
+			c.text(views[i], half, 12.5f, current ? color::text : color::muted, Align::Center, current ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL);
+			hits.push_back({half, View, i, -1});
+		}
 	}
 
 	void App::paintBanner(Canvas& c)
@@ -1045,6 +1085,10 @@ namespace ss
 		const auto g = graphArea();
 		const auto p = plotArea();
 		c.fillRound(g, 10, color::surface);
+		if (slotView()) {
+			paintSlots(c);
+			return;
+		}
 
 		// frequency grid
 		for (double decade = 10; decade <= 10000; decade *= 10) {
@@ -1158,6 +1202,125 @@ namespace ss
 		else if (preset.bands.empty())
 			c.text(T(L"Dê um clique duplo no gráfico para criar uma banda", L"Double-click the graph to add a band"), D2D1::RectF(p.left, p.top, p.right, p.bottom),
 				13, color::muted, Align::Center);
+	}
+
+	void App::paintSlots(Canvas& c)
+	{
+		const auto g = graphArea();
+		const auto p = plotArea();
+		const int count = static_cast<int>(preset.bands.size());
+		const uint32_t ink = settings.on ? accent : color::faint;
+		const float zero = yOf(0);
+
+		// level grid
+		const int step = range <= 18 ? 6 : (range == 24 ? 12 : 10);
+		for (int db = -static_cast<int>(range); db <= static_cast<int>(range); db += step) {
+			const float y = yOf(db);
+			c.line(p.left, y, p.right, y, db == 0 ? 0x3A3F46 : color::line, 1, db == 0 ? 1.0f : 0.7f);
+			c.text((db > 0 ? L"+" : L"") + std::to_wstring(db), rect(g.left + 4, y - 9, 34, 18), 11, color::faint, Align::Right);
+		}
+		if (count == 0) {
+			c.text(T(L"Dê um clique duplo para criar uma banda", L"Double-click to add a band"), p, 13, color::muted, Align::Center);
+			return;
+		}
+
+		// level of what plays now at a frequency (the spectrum is measured from 25 Hz to 18 kHz)
+		const bool sound = IsWindowVisible(hwnd) && std::any_of(shown.begin(), shown.end(), [](float v) { return v > 0.01f; });
+		const auto playing = [&](double f) {
+			const double position = std::log(f / Spectrum::lowest) / std::log(Spectrum::highest / Spectrum::lowest) * (Spectrum::bandCount - 1);
+			if (position <= 0)
+				return shown.front();
+			if (position >= Spectrum::bandCount - 1)
+				return shown.back();
+			const int below = static_cast<int>(position);
+			const float t = static_cast<float>(position - below);
+			return shown[static_cast<size_t>(below)] * (1 - t) + shown[static_cast<size_t>(below) + 1] * t;
+		};
+
+		std::vector<D2D1_POINT_2F> knobs;
+		for (int i = 0; i < count; ++i) {
+			const Band& band = preset.bands[i];
+			const auto slot = slotRect(i);
+			const float x = (slot.left + slot.right) / 2;
+			const bool hot = hoverNode == i || dragBand == i;
+			if (i == selected || hot)
+				c.fillRound(D2D1::RectF(slot.left + 2, slot.top - 8, slot.right - 2, slot.bottom + 8), 7, color::raised, i == selected ? 0.9f : 0.5f);
+			if (sound) {
+				const float level = playing(band.frequency) * (p.bottom - p.top) * 0.85f;
+				const float bar = std::min(12.0f, (slot.right - slot.left) * 0.4f);
+				if (level > 1)
+					c.fillRound(rect(x - bar / 2, p.bottom - level, bar, level), 3, accent, 0.06f);
+			}
+			c.line(x, p.top, x, p.bottom, color::line, 2, 0.9f);
+			const bool gain = filterTypes[band.type].gain;
+			const float y = gain ? std::clamp(yOf(band.gain), p.top, p.bottom) : zero;
+			if (gain && band.enabled && std::abs(y - zero) > 0.5f)
+				c.fillRound(D2D1::RectF(x - 2, std::min(y, zero), x + 2, std::max(y, zero)), 2, ink, 0.85f);
+			knobs.push_back(D2D1::Point2F(x, band.enabled ? y : zero));
+			c.text(hzText(band.frequency), D2D1::RectF(slot.left - 4, p.bottom + 6, slot.right + 4, p.bottom + 24), 10.5f,
+				i == selected ? color::text : color::faint, Align::Center);
+		}
+
+		// smooth line through the bands
+		if (knobs.size() >= 2) {
+			std::vector<D2D1_POINT_2F> line;
+			for (size_t i = 0; i + 1 < knobs.size(); ++i) {
+				// eased from one band to the next: smooth, and never beyond either band
+				const auto a = knobs[i], b = knobs[i + 1];
+				for (int k = 0; k < 12; ++k) {
+					const float t = k / 12.0f, eased = t * t * (3 - 2 * t);
+					line.push_back(D2D1::Point2F(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * eased));
+				}
+			}
+			line.push_back(knobs.back());
+			c.area(line, zero, ink, 0.08f);
+			c.polyline(line, ink, 1.6f, 0.55f);
+		}
+
+		// the bands' handles: a numbered point for gain filters, the filter's picture for the others
+		for (int i = 0; i < count; ++i) {
+			const Band& band = preset.bands[i];
+			const auto point = nodePoint(i);
+			const bool hot = hoverNode == i || dragBand == i;
+			if (!filterTypes[band.type].gain) {
+				drawShape(c, rect(point.x - 13, point.y - 9, 26, 18), filterShape(band.type), shapeZero, band.enabled ? ink : color::faint, 1.0f);
+				continue;
+			}
+			const float radius = (i == selected ? 9.5f : 8.5f) + (hot ? 1.0f : 0.0f);
+			uint32_t fill = color::window, edge = ink, label = color::text;
+			if (!band.enabled) {
+				edge = color::faint;
+				label = color::faint;
+			} else if (i == selected) {
+				fill = ink;
+				label = 0x0B0C0E;
+			}
+			c.fillCircle(point.x, point.y, radius, fill);
+			c.strokeCircle(point.x, point.y, radius, edge, 1.8f);
+			c.text(std::to_wstring(i + 1), rect(point.x - 14, point.y - 10, 28, 20), 10, label, Align::Center, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+		}
+
+		// reading of the band under the pointer
+		const int shownBand = dragBand >= 0 ? dragBand : hoverNode;
+		if (shownBand >= 0 && shownBand < count) {
+			const Band& band = preset.bands[shownBand];
+			std::wstring reading = hzText(band.frequency) + L" Hz";
+			if (filterTypes[band.type].gain)
+				reading += L"   " + dbText(band.gain) + L" dB";
+			else
+				reading += std::wstring(L"   ") + filterName(band.type);
+			const float width = c.textWidth(reading, 12) + 20;
+			const auto point = nodePoint(shownBand);
+			const float left = std::clamp(point.x - width / 2, p.left, p.right - width);
+			float top = point.y - 40;
+			if (top < p.top)
+				top = point.y + 16;
+			const auto box = rect(left, top, width, 24);
+			c.fillRound(box, 6, color::raised, 0.95f);
+			c.text(reading, box, 12, color::text, Align::Center);
+		}
+		if (!settings.on)
+			c.text(T(L"Equalizador desligado", L"Equalizer off"), D2D1::RectF(p.left, p.top - 14, p.right - 8, p.top + 6), 12.5f, color::muted, Align::Right);
 	}
 
 	void App::paintTable(Canvas& c)
@@ -1571,7 +1734,11 @@ namespace ss
 			const int node = nodeAt(x, y);
 			if (node >= 0) {
 				select(node);
-				stepQuality(preset.bands[node], steps);
+				Band& band = preset.bands[node];
+				if (slotView() && filterTypes[band.type].gain)
+					band.gain = std::clamp(std::round((band.gain + 0.5 * steps) * 10) / 10, -gainLimit, gainLimit);
+				else
+					stepQuality(band, steps);
 				changed();
 				updateRange();
 			}
@@ -1611,6 +1778,14 @@ namespace ss
 			break;
 		case Preamp:
 			beginEdit(-1, preampRow);
+			break;
+		case View:
+			if ((hit.band == 1) != settings.curveView) {
+				settings.curveView = hit.band == 1;
+				settings.save();
+				hoverNode = -1;
+				redraw();
+			}
 			break;
 		case Target:
 			openTargetMenu(hit.r);
@@ -1694,6 +1869,12 @@ namespace ss
 			if (dragBand >= 0 && dragBand < static_cast<int>(preset.bands.size())) {
 				const auto p = plotArea();
 				Band& band = preset.bands[dragBand];
+				if (slotView()) {		// band view: only the height
+					if (filterTypes[band.type].gain && band.enabled)
+						band.gain = std::round(dbAt(std::clamp(y, p.top, p.bottom)) * 10) / 10;
+					changed();
+					return 0;
+				}
 				dragGainOnly = (wParam & MK_SHIFT) != 0;
 				if (!dragGainOnly)
 					band.frequency = roundFrequency(frequencyAt(std::clamp(x, p.left, p.right)));
@@ -1724,7 +1905,7 @@ namespace ss
 			return 0;
 		case WM_SETCURSOR:
 			if (LOWORD(lParam) == HTCLIENT && (hoverNode >= 0 || dragBand >= 0)) {
-				SetCursor(LoadCursorW(nullptr, IDC_SIZEALL));
+				SetCursor(LoadCursorW(nullptr, slotView() ? IDC_SIZENS : IDC_SIZEALL));
 				return TRUE;
 			}
 			break;
@@ -1783,6 +1964,9 @@ namespace ss
 					band.enabled = !band.enabled;
 				changed();
 				updateRange();
+			} else if (slotView()) {
+				if (preset.bands.empty())
+					addBand(0, 0);
 			} else {
 				const double frequency = frequencyAt(x);
 				addBand(frequency, dbAt(y) - levelAt(frequency));	// the new point lands where the click was

@@ -94,6 +94,7 @@ namespace ss
 		preset = readText(file, L"General", L"Preset");
 		target = lower(readText(file, L"General", L"Target"));
 		trayHintShown = readFlag(file, L"General", L"Tray Hint Shown", false);
+		curveView = readText(file, L"General", L"Graph") == L"curve";
 		const std::wstring x = readText(file, L"Window", L"X"), y = readText(file, L"Window", L"Y");
 		if (!x.empty() && !y.empty()) {
 			windowX = _wtoi(x.c_str());
@@ -130,6 +131,7 @@ namespace ss
 		put(L"General", L"Preset", preset);
 		put(L"General", L"Target", target);
 		put(L"General", L"Tray Hint Shown", trayHintShown ? L"1" : L"0");
+		put(L"General", L"Graph", curveView ? L"curve" : L"bands");
 		if (windowX != INT_MIN) {
 			put(L"Window", L"X", std::to_wstring(windowX));
 			put(L"Window", L"Y", std::to_wstring(windowY));

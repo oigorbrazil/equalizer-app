@@ -21,6 +21,7 @@ namespace ss
 		std::map<std::wstring, std::wstring> links;// output guid -> preset applied when it becomes the default output
 		int windowX = INT_MIN, windowY = INT_MIN;
 		bool trayHintShown = false;
+		bool curveView = false;                    // graph: response curve over frequency instead of one column per band
 
 		// Reads SystemSound.ini; on the first run, takes over what the old interface stored in peace.ini.
 		void load();
