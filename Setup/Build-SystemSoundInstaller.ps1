@@ -1,6 +1,5 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$AutoItRoot,
     [Parameter(Mandatory)][string]$MakeNsis,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$EngineDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'x64/Release')
@@ -21,7 +20,7 @@ $output = (New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
 $stage = (New-Item -ItemType Directory -Path (Join-Path $output ('.build-' + [guid]::NewGuid()))).FullName
 $definition = Join-Path $PSScriptRoot 'SystemSound.nsi'
 try {
-    $frontend = & (Join-Path $repo 'PeaceFrontend/Build-Opus.ps1') -AutoItRoot $AutoItRoot -OutputDirectory $stage
+    $frontend = & (Join-Path $repo 'App/Build-App.ps1') -Output $stage | Select-Object -Last 1
     $version = $frontend.VersionInfo.FileVersion
     if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Versão inválida no executável: $version" }
     $engineSetup = Join-Path $stage 'EngineSetup.exe'
