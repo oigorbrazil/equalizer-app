@@ -1,0 +1,61 @@
+name: Instalador Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ["App/**", "Engine/**", "OpusEngine/**", "Presets/**", "Setup/**", "License.txt", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["App/**", "Engine/**", "OpusEngine/**", "Presets/**", "Setup/**", "License.txt", ".github/workflows/windows.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release que recebe o instalador (ex.: v2.0.0.0). Vazio gera só o artefato."
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  setup:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar o motor e rodar os testes
+        shell: pwsh
+        run: ./Engine/Build-Engine.ps1 -Output "$env:RUNNER_TEMP\engine"
+
+      - name: Localizar o NSIS
+        id: nsis
+        shell: pwsh
+        run: |
+          $makensis = @("${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $makensis) {
+            choco install nsis --no-progress -y | Out-Host
+            $makensis = @("${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $makensis) { throw 'makensis.exe não encontrado.' }
+          & $makensis /VERSION
+          "path=$makensis" >> $env:GITHUB_OUTPUT
+
+      - name: Gerar o instalador
+        shell: pwsh
+        run: |
+          ./Setup/Build-SystemSoundInstaller.ps1 -MakeNsis "${{ steps.nsis.outputs.path }}" -OutputDirectory "$env:RUNNER_TEMP\out" -EngineDirectory "$env:RUNNER_TEMP\engine"
+          $setup = Get-Item "$env:RUNNER_TEMP\out\SystemSound-Setup-x64.exe"
+          "{0} — {1:N0} bytes — versão {2}" -f $setup.Name, $setup.Length, $setup.VersionInfo.ProductVersion
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SystemSound-Setup-x64
+          path: ${{ runner.temp }}/out/SystemSound-Setup-x64.exe
+
+      - name: Anexar à release
+        if: github.event_name == 'release' || inputs.tag != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$env:TAG" "$env:RUNNER_TEMP\out\SystemSound-Setup-x64.exe" --clobber --repo "$env:GITHUB_REPOSITORY"
