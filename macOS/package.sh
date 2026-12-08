@@ -32,7 +32,11 @@ if [[ "$sign_identity" != - ]]; then
     codesign --verify --strict "$image"
 fi
 if [[ -n "$notary_profile" ]]; then
-    xcrun notarytool submit "$image" --keychain-profile "$notary_profile" --wait
+    notary_keychain=()
+    if [[ -n "${OPUS_NOTARY_KEYCHAIN:-}" ]]; then
+        notary_keychain=(--keychain "$OPUS_NOTARY_KEYCHAIN")
+    fi
+    xcrun notarytool submit "$image" --keychain-profile "$notary_profile" ${notary_keychain[@]+"${notary_keychain[@]}"} --wait
     xcrun stapler staple "$image"
     xcrun stapler validate "$image"
 fi

@@ -35,8 +35,62 @@ jobs:
           cd Presets
           "$RUNNER_TEMP/core-tests" "Bass Boost.peace" Classic.peace Dance.peace Rock.peace Vocal.peace
 
+      # With the secrets MACOS_CERT_P12 (Developer ID Application .p12 in base64) and
+      # MACOS_CERT_PASSWORD the app and the .dmg are signed; with MACOS_NOTARY_KEY (.p8 in
+      # base64), MACOS_NOTARY_KEY_ID and MACOS_NOTARY_ISSUER the .dmg is also notarized.
+      # Without them (forks, before the Apple account) the build keeps the ad hoc signature.
+      - name: Preparar a assinatura da Apple
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
+        run: |
+          if [[ -z "$CERT_P12" ]]; then
+            echo "Sem certificado da Apple nos segredos: o .dmg sai com assinatura ad hoc."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')"
+          if [[ -z "$identity" ]]; then
+            echo "::error::O certificado não contém uma identidade Developer ID Application."
+            exit 1
+          fi
+          echo "Assinando como: $identity"
+          echo "OPUS_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          if [[ -z "$NOTARY_KEY" ]]; then
+            echo "Sem chave de notarização: o .dmg sai assinado, mas sem notarização."
+            exit 0
+          fi
+          printf '%s' "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          xcrun notarytool store-credentials system-sound-notary --key "$RUNNER_TEMP/notary.p8" \
+            --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --keychain "$keychain"
+          rm -f "$RUNNER_TEMP/notary.p8"
+          echo "OPUS_NOTARY_PROFILE=system-sound-notary" >> "$GITHUB_ENV"
+          echo "OPUS_NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
       - name: Gerar o .dmg
-        run: bash macOS/package.sh "$RUNNER_TEMP/out"
+        run: |
+          bash macOS/package.sh "$RUNNER_TEMP/out"
+          if [[ -n "${OPUS_SIGN_IDENTITY:-}" ]]; then
+            app="$(mktemp -d)"
+            hdiutil attach -nobrowse -readonly -mountpoint "$app" "$RUNNER_TEMP/out/SystemSound-macOS-universal.dmg" > /dev/null
+            codesign --display --verbose=2 "$app/System Sound.app" 2>&1 | grep -E "Authority|TeamIdentifier|Runtime" || true
+            codesign --display --entitlements - "$app/System Sound.app" 2>/dev/null | grep -A1 audio-input || true
+            spctl --assess --type open --context context:primary-signature --verbose "$RUNNER_TEMP/out/SystemSound-macOS-universal.dmg" || true
+            hdiutil detach "$app" > /dev/null
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -82,3 +136,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: gh release upload "$TAG" "$RUNNER_TEMP/out/SystemSound-macOS-universal.dmg" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Apagar o keychain da assinatura
+        if: always() && env.SIGNING_KEYCHAIN != ''
+        run: security delete-keychain "$SIGNING_KEYCHAIN" || true
